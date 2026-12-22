@@ -37,6 +37,7 @@ def source_files():
         "web",
         "web/site",
         "web/site/music",
+        "web/site/public",
         "web/src",
         "web/tests",
     ):

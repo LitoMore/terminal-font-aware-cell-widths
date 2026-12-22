@@ -17,8 +17,47 @@
     <title>Font-Aware Cell Widths for Terminals · WebAssembly Playground</title>
     <meta
       name="description"
-      content="A proposal for font-aware cell widths in terminals, with a Kitty prototype and interactive demos of glyph measurement and width queries."
+      content="See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text."
     />
+    <link rel="canonical" href="https://litomore.github.io/terminal-font-aware-cell-widths/" />
+    <meta name="robots" content="max-image-preview:large" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Font-Aware Cell Widths for Terminals" />
+    <meta property="og:url" content="https://litomore.github.io/terminal-font-aware-cell-widths/" />
+    <meta property="og:title" content="Font-Aware Cell Widths for Terminals · WebAssembly Playground" />
+    <meta
+      property="og:description"
+      content="See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text."
+    />
+    <meta property="og:image" content="https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="A single wave glyph spans seven terminal cells between the letters A and B." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Font-Aware Cell Widths for Terminals · WebAssembly Playground" />
+    <meta
+      name="twitter:description"
+      content="See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text."
+    />
+    <meta name="twitter:image" content="https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png" />
+    <meta name="twitter:image:alt" content="A single wave glyph spans seven terminal cells between the letters A and B." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Font-Aware Cell Widths for Terminals · WebAssembly Playground",
+        "url": "https://litomore.github.io/terminal-font-aware-cell-widths/",
+        "image": "https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png",
+        "description": "See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text.",
+        "applicationCategory": "DeveloperApplication",
+        "browserRequirements": "Requires JavaScript and WebAssembly",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "author": { "@type": "Person", "name": "LitoMore", "url": "https://github.com/LitoMore" },
+        "about": "https://github.com/LitoMore/terminal-font-aware-cell-widths"
+      }
+    </script>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111821'/%3E%3Cpath d='M6 9l7 7-7 7m10-1h10' stroke='%235aecd7' stroke-width='3' fill='none'/%3E%3C/svg%3E"
@@ -119,6 +158,18 @@
           real font outlines. It does not run Kitty.</span
         >
       </p>
+      <noscript>
+        <h1>Font-Aware Cell Widths for Terminals</h1>
+        <p>
+          The Kitty prototype measures a glyph, rounds its width up to whole
+          cells and centers it. A terminal application can ask for that width
+          before drawing a table or editing text.
+        </p>
+        <p>
+          Enable JavaScript and WebAssembly to try the demos, or
+          <a href="https://github.com/LitoMore/terminal-font-aware-cell-widths#motivation">see the illustrated examples on GitHub</a>.
+        </p>
+      </noscript>
       <div id="loading" role="status">
         Loading WebAssembly and font outlines…
       </div>

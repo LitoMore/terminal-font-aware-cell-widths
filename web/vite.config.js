@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: 'site',
     base: './',
+    publicDir: offline ? false : 'public',
     plugins: offline ? [viteSingleFile()] : [],
     build: {
       outDir: offline ? '../../build/offline' : '../../build/pages',

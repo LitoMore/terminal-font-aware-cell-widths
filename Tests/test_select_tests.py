@@ -19,6 +19,7 @@ class TestSelection(unittest.TestCase):
             "Makefile": {"kitty", "libvterm"},
             "web/tests/wasm.test.js": {"web"},
             "web/site/music/tracks.json": {"web", "publish"},
+            "web/site/public/social-preview.png": {"web", "publish"},
             "web/src/lib.rs": {"web", "publish"},
             "Resources/DISCLAIMER.md": {"web", "publish"},
             "demo/grid.json": {"kitty", "web", "publish"},

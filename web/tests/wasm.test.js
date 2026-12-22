@@ -100,6 +100,36 @@ test('Pages assets are hashed and linked relative to index.html', () => {
   assert.ok(!html.includes('="/assets/'))
 })
 
+test('Pages exposes a consistent share card before JavaScript runs', () => {
+  const url = 'https://litomore.github.io/terminal-font-aware-cell-widths/'
+  const head = read('../../build/pages/index.html').toString().split('</head>')[0]
+  const meta = Object.fromEntries(
+    [...head.matchAll(/<meta\s+(?:name|property)="([^"]+)"\s+content="([^"]+)"/g)]
+      .map(([, key, value]) => [key, value]),
+  )
+  const app = JSON.parse(
+    head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1],
+  )
+  assert.ok(head.includes('<link rel="canonical" href="' + url + '"'))
+  assert.ok(read('../../build/pages/sitemap.xml').includes('<loc>' + url + '</loc>'))
+  assert.equal(app.url, url)
+  assert.equal(app.name, head.match(/<title>(.+)<\/title>/)[1])
+  assert.equal(app.image, url + 'social-preview.png')
+  assert.equal(app.description, meta.description)
+  assert.equal(meta['og:url'], url)
+  assert.equal(meta['twitter:card'], 'summary_large_image')
+  for (const prefix of ['og', 'twitter']) {
+    assert.equal(meta[prefix + ':title'], app.name)
+    assert.equal(meta[prefix + ':description'], app.description)
+    assert.equal(meta[prefix + ':image'], app.image)
+    assert.ok(meta[prefix + ':image:alt'])
+  }
+  const png = read('../../build/pages/social-preview.png')
+  assert.deepEqual(png, read('../site/public/social-preview.png'))
+  assert.equal(meta['og:image:width'], String(png.readUInt32BE(16)))
+  assert.equal(meta['og:image:height'], String(png.readUInt32BE(20)))
+})
+
 test('The published notices include the code, fonts, music and icon terms', () => {
   const assets = new URL('../../build/pages/assets/', import.meta.url)
   const file = readdirSync(assets).find((f) => /^notices-.*\.txt$/.test(f))

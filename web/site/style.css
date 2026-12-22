@@ -587,6 +587,17 @@ pre {
 #loading {
   padding: 70px 0;
 }
+@media (scripting: none) {
+  #loading,
+  header nav,
+  #help {
+    display: none;
+  }
+  noscript a {
+    color: var(--aqua);
+    text-decoration: underline;
+  }
+}
 @media (max-width: 950px) {
   .layout {
     grid-template-columns: 1fr;

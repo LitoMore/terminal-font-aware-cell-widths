@@ -68,6 +68,10 @@ The same standalone HTML works on Windows, Linux and macOS. It includes WebAssem
 
 If there is no artifact yet or it has expired, [run Vite locally](../CONTRIBUTING.md#webassembly-playground-and-github-pages) or [build the offline edition](../CONTRIBUTING.md#build-the-web-and-offline-editions). Open `build/offline/index.html` after building. The local review package calls this same file `terminal-font-aware-cell-widths.html`.
 
+## Sharing the playground
+
+All demos share a canonical URL and one preview card. The [page metadata](../web/site/index.html) is available before JavaScript runs. Vite copies the [preview image](../web/site/public/social-preview.png) and [sitemap](../web/site/public/sitemap.xml) directly into the Pages build. When replacing the image, update its dimensions and alternative text in the page metadata. The offline edition remains a single HTML file.
+
 ## What runs in the browser
 
 The [Rust module](../web/src/lib.rs) reads actual font outlines, rounds ink widths up to whole columns, calculates the centering inset and runs the game. The [browser code](../web/site/font.js) draws the outlines on Canvas. At build time the [scene exporter](../web/scenes.py) records Unicode text, colors and positions from the native gallery. The [browser layout](../web/site/scenes.js) measures custom glyphs independently and uses the same boundaries for drawing and selection. Ordinary labels use the browser's monospace font at one column per character.

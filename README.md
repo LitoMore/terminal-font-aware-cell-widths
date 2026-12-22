@@ -10,7 +10,7 @@ A proposal for terminals and applications to share character widths, with a work
 
 While working on [Simple Icons Font](https://github.com/simple-icons/simple-icons-font), I ran into a problem with wide wordmarks like AMD and AMG. Shrinking them to fit two terminal cells made them hard to read.
 
-I created **Simple Icons Fit** so wide icons could use the full height of the font and keep their proportions. The terminal emulators I tried still reserved at most two cells per icon. Sometimes I could see the entire wordmark, but selecting it highlighted only two cells.
+I created [Simple Icons Fit](https://github.com/simple-icons/simple-icons-font/pull/212) so wide icons could use the full height of the font and keep their proportions. The terminal emulators I tried still reserved at most two cells per icon. Sometimes I could see the entire wordmark, but selecting it highlighted only two cells.
 
 **What if the terminal measured the glyph and gave it as many cells as it needed?**
 

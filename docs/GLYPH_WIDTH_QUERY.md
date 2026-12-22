@@ -4,7 +4,7 @@
 
 An application can ask how many cells an isolated character would occupy before reserving space for it. Both ends still count integer columns. The application sends Unicode scalar values and receives widths, with no font files, DPI calculation or fallback selection on the application side.
 
-[Draft RFC](PROPOSAL.md#application-layout-and-glyph-width-query) · [Kitty patch](../patches/04-glyph-width-query.patch) · [Python client](../demo/glyph_width.py) · [Browser simulation](WEB.md#query)
+[Draft RFC](PROPOSAL.md#application-layout-and-glyph-width-query) · [Kitty patch](../patches/04-glyph-width-query.patch) · [Python client](../demo/glyph_width.py) · [Browser simulation](https://litomore.github.io/terminal-font-aware-cell-widths/#query)
 
 ## What other terminals can reuse
 

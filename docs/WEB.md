@@ -1,16 +1,8 @@
 # WebAssembly Playground
 
-Explore [Font-Aware Cell Widths for Terminals](../README.md) without installing the fork. The playground illustrates the [draft RFC](PROPOSAL.md) using real font outlines. Start with [Width lab](#width-lab) to compare automatic measurement and explicit OSC 66 widths, then try [Query](#query) to see how applications use the result.
+[Open the playground](https://litomore.github.io/terminal-font-aware-cell-widths/) in your browser. No installation or local build is required. The playground measures real font outlines and simulates the [proposal](PROPOSAL.md) without running Kitty.
 
-## Open the offline playground
-
-The same standalone HTML works on Windows, Linux and macOS. It includes WebAssembly, fonts, music and license notices. You can disconnect from the network after downloading it.
-
-1. When a build is available, sign in to GitHub and open **Actions → Publish WebAssembly Playground** in the repository.
-2. Select a successful run with a **terminal-font-aware-cell-widths-offline** artifact. Download and extract the ZIP, then open `index.html` in a browser with WebAssembly enabled.
-3. Select **Width lab** and compare AMD's measured width with an explicit three-column override.
-
-If there is no artifact yet or it has expired, [run Vite locally](../CONTRIBUTING.md#webassembly-playground-and-github-pages) or [build the offline edition](../CONTRIBUTING.md#build-the-web-and-offline-editions). Open `build/offline/index.html` after building. The local review package calls this same file `terminal-font-aware-cell-widths.html`.
+Start with [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to compare automatic measurement and explicit OSC 66 widths, then try [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) to see how applications use the result. For use without a network connection, [download the offline edition](#open-the-offline-playground).
 
 ## Inspect a character
 
@@ -22,7 +14,7 @@ The arrow keys move between characters and rows. The row strip lists the widths 
 
 ![A single 24-column strip of the Sideband album cover selected in the browser](web-player.png)
 
-In **Player** (`#player`), select any part of the sunset. Each of its twelve rows is one 24-column character. The spectrum uses 24 two-column glyphs. Each stays at a fixed position, with bass on the left and treble on the right. Try selecting the play button, the playhead or a letter in the track list. In **Glyph map**, selecting a control inspects its character.
+In [Player](https://litomore.github.io/terminal-font-aware-cell-widths/#player), select any part of the sunset. Each of its twelve rows is one 24-column character. The spectrum uses 24 two-column glyphs. Each stays at a fixed position, with bass on the left and treble on the right. Try selecting the play button, the playhead or a letter in the track list. In **Glyph map**, selecting a control inspects its character.
 
 Choose **Play music** to start the first track. Use the buttons in the scene, the controls below the canvas or the track list. Click the progress line below the spectrum or drag the slider to seek. With the canvas focused, press **Space** to pause or resume, **←** or **→** to seek five seconds and **↑** or **↓** to change tracks. Returning to **Glyph map** pauses at the current position. Inspect the marker or one of the rules on either side of it. Together they always occupy 48 columns.
 
@@ -32,39 +24,49 @@ The browser and offline editions include *Tidal Light* (0:46), *Night Crossing* 
 
 ## Agents
 
-In **Agents** (`#agents`), select an activity chart in Relay. Each chart spans ten columns. Compare it with the horizontal rules, junctions and individual progress marks. The console shows a sample release run with static data.
+In [Agents](https://litomore.github.io/terminal-font-aware-cell-widths/#agents), select an activity chart in Relay. Each chart spans ten columns. Compare it with the horizontal rules, junctions and individual progress marks. The console shows a sample release run with static data.
 
 ## Starfall
 
 ![The Starfall glyph map in the browser, with a ten-column engine character selected](web.png)
 
-Select **Full scene** (`#fleet`) to inspect a frozen frame, including the fighter, missiles, score and both bosses. The fighter uses four 13-column characters. Select **Glyph map** for a closer look at Sun Eater.
+Select [Full scene](https://litomore.github.io/terminal-font-aware-cell-widths/#fleet) to inspect a frozen frame, including the fighter, missiles, score and both bosses. The fighter uses four 13-column characters. Select [Glyph map](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall) for a closer look at Sun Eater.
 
 Try row 9 on the left engine. **Online**, **Damaged** and **Offline** show U+E47D, U+E489 and U+E495. They all occupy columns 5 through 14. Press **E** to cycle through these previews. Previewing damage leaves the game state intact.
 
-Select **Play game**. Move with **A** and **D** or the arrow keys, and fire with **Space**. On a touch screen, use the buttons below the game. Two hits to the engine stop the ship. Eight shots to the diamond core win the fight. Press **P** to pause, **R** to reset or **B** to switch bosses. Press **G** to inspect Sun Eater. Returning to the game leaves a paused fight paused.
+Select [Play game](https://litomore.github.io/terminal-font-aware-cell-widths/#play). Move with **A** and **D** or the arrow keys, and fire with **Space**. On a touch screen, use the buttons below the game. Two hits to the engine stop the ship. Eight shots to the diamond core win the fight. Press **P** to pause, **R** to reset or **B** to switch bosses. Press **G** to inspect Sun Eater. Returning to the game leaves a paused fight paused.
 
 ## Query
 
-Choose **Query** (`#query`) to simulate the [Glyph Width Query](GLYPH_WIDTH_QUERY.md) on a 19-column field. The coral bar shows where a local estimate places the edge. The mint bar uses the measured width. Select a row, then choose **Move back**, **Delete** or **Redraw**. For AMD, compare the effect of budgeting one column with the seven returned by the simulation.
+Choose [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) to simulate the [Glyph Width Query](GLYPH_WIDTH_QUERY.md) on a 19-column field. The coral bar shows where a local estimate places the edge. The mint bar uses the measured width. Select a row, then choose **Move back**, **Delete** or **Redraw**. For AMD, compare the effect of budgeting one column with the seven returned by the simulation.
 
 Expand **Simulated XTGETTCAP batch** for the decoded request and result, including a 64-column Starfall hull character. The simulation uses one and two columns for the ASCII and CJK controls and measures the private-use outlines in WebAssembly. It models a one-cell local estimate for those private-use characters. The browser sends no escape sequences. Run `./demo.command --query` in the [patched fork](../CONTRIBUTING.md#inspect-or-reproduce-the-fork) to exercise actual terminal I/O and libc `wcwidth`.
 
 ## Width lab
 
-Choose AMD, AMG or the laurel divider. Changing the cell width or font size updates the measured ink width, allocated columns and padding. The diagram uses fixed magnification. Scroll horizontally to see the end of a long sample. The yellow line marks the cursor after the wide character. With 22 px cells at 36 px, Simple Icons Fit U+EA76 takes seven columns. Set **OSC 66 width** to 3 to see how explicit sizing takes precedence.
+In [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width), choose AMD, AMG or the laurel divider. Changing the cell width or font size updates the measured ink width, allocated columns and padding. The diagram uses fixed magnification. Scroll horizontally to see the end of a long sample. The yellow line marks the cursor after the wide character. With 22 px cells at 36 px, Simple Icons Fit U+EA76 takes seven columns. Set **OSC 66 width** to 3 to see how explicit sizing takes precedence.
 
 ## Borders
 
-Drag the slider or press **−** and **+** to change the span. Both ornaments share a fixed 84-column grid. The lower border stays one row high. At 64 columns its ends line up with the ornament above. Odd widths leave one extra blank cell on the right. Press **T** to switch styles. At 65 columns Candy uses two characters and Modular uses nine. **Copy border** copies the complete string.
+In [Borders](https://litomore.github.io/terminal-font-aware-cell-widths/#borders), drag the slider or press **−** and **+** to change the span. Both ornaments share a fixed 84-column grid. The lower border stays one row high. At 64 columns its ends line up with the ornament above. Odd widths leave one extra blank cell on the right. Press **T** to switch styles. At 65 columns Candy uses two characters and Modular uses nine. **Copy border** copies the complete string.
 
-Select **Glyph map** (`#loom`) to inspect the five bands of the ornament and compare 11, 23, 64, 65 and 66 columns. Select either half of the 65-column Candy border to copy just that character.
+Select [Glyph map](https://litomore.github.io/terminal-font-aware-cell-widths/#loom) to inspect the five bands of the ornament and compare 11, 23, 64, 65 and 66 columns. Select either half of the 65-column Candy border to copy just that character.
 
 ## Specimens
 
-**Alignment** (`#specimens`) compares baseline, center and fill at a simulated 36 px font size with 22 × 49 px cells. The wordmarks use Simple Icons Caps for baseline and Simple Icons Grid for center and fill. Width lab uses the original Fit font at the same AMD and AMG code points. The frame keeps the same outlines across all three modes. Select its middle band to compare 15, 15 and 20 columns.
+[Alignment](https://litomore.github.io/terminal-font-aware-cell-widths/#specimens) compares baseline, center and fill at a simulated 36 px font size with 22 × 49 px cells. The wordmarks use Simple Icons Caps for baseline and Simple Icons Grid for center and fill. Width lab uses the original Fit font at the same AMD and AMG code points. The frame keeps the same outlines across all three modes. Select its middle band to compare 15, 15 and 20 columns.
 
-**Dividers** (`#dividers`) shows all nine Ornament Mono dividers from Facet to Horizon. Each divider is a single character.
+[Dividers](https://litomore.github.io/terminal-font-aware-cell-widths/#dividers) shows all nine Ornament Mono dividers from Facet to Horizon. Each divider is a single character.
+
+## Open the offline playground
+
+The same standalone HTML works on Windows, Linux and macOS. It includes WebAssembly, fonts, music and license notices. You can disconnect from the network after downloading it.
+
+1. Sign in to GitHub and open the [playground workflow](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/pages.yml).
+2. Select a successful run with a **terminal-font-aware-cell-widths-offline** artifact. Download and extract the ZIP, then open `index.html` in a browser with WebAssembly enabled.
+3. Select **Width lab** and compare AMD's measured width with an explicit three-column override.
+
+If there is no artifact yet or it has expired, [run Vite locally](../CONTRIBUTING.md#webassembly-playground-and-github-pages) or [build the offline edition](../CONTRIBUTING.md#build-the-web-and-offline-editions). Open `build/offline/index.html` after building. The local review package calls this same file `terminal-font-aware-cell-widths.html`.
 
 ## What runs in the browser
 

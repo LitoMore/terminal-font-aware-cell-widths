@@ -5,17 +5,33 @@ on:
   push:
     branches: [main]
     paths:
-      - web/**
-      - LICENSE
-      - font/OFL.txt
+      - .github/workflows/pages.yml
+      - web/site/**
+      - web/src/**
+      - web/Cargo.toml
+      - web/Cargo.lock
+      - web/package.json
+      - web/package-lock.json
+      - web/vite.config.js
+      - web/build.py
+      - web/scenes.py
       - pyproject.toml
       - uv.lock
       - demo/gallery.py
       - demo/grid.json
-      - font/*.ttf
-      - Resources/SimpleIcons-*
+      # Font files read by web/build.py and embedded by web/src/lib.rs.
+      - font/OrnamentGrid-Regular.ttf
+      - font/OrnamentMono-Regular.ttf
+      - font/SimpleIconsCaps-Regular.ttf
+      - font/SimpleIconsGrid-Regular.ttf
+      - font/StarfallMono-Regular.ttf
+      - Resources/SimpleIcons-Fit.otf
+      # Notices bundled with the playground.
+      - LICENSE
+      - web/ttf-parser-LICENSE.txt
+      - font/OFL.txt
+      - Resources/SimpleIcons-LICENSE.md
       - Resources/DISCLAIMER.md
-      - .github/workflows/pages.yml
 
 permissions:
   contents: read
@@ -64,7 +80,6 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name == 'workflow_dispatch' || vars.AUTO_PUBLISH_PAGES == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

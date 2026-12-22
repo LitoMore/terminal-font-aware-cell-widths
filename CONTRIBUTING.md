@@ -2,13 +2,13 @@
 
 The `terminal-font-aware-cell-widths` repository develops a [cross-terminal proposal](docs/PROPOSAL.md) and a reference implementation for a future Kitty pull request. Put shared behavior in the proposal and backend-specific details in the implementation notes. Keep the implementation reviewable independently of the [WebAssembly Playground](docs/WEB.md), demo fonts and sample applications.
 
-Use the playground to explore the width policy. For terminal behavior, test the Kitty fork. A fresh checkout of this repository needs the [fork setup](#inspect-or-reproduce-the-fork) before the first native build.
+Use the [online playground](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to explore the width policy without a local build. For terminal behavior, test the Kitty fork. A fresh checkout of this repository needs the [fork setup](#inspect-or-reproduce-the-fork) before the first native build.
 
 Follow the [license for the component](README.md#license) you change. Keep the GPL-3.0-only Kitty changes in the fork and its patches. Include the source and applicable notices when adding fonts, music or other third-party assets.
 
 ## Build and run
 
-To explore the demos in a browser, skip to the [WebAssembly Playground](#webassembly-playground-and-github-pages). To run the actual terminal, use the platform instructions below, then [prepare the patched checkout](#inspect-or-reproduce-the-fork). A stock Kitty installation does not include the proposed settings.
+To develop the web demos locally, skip to the [WebAssembly Playground](#webassembly-playground-and-github-pages). To run the actual terminal, use the platform instructions below, then [prepare the patched checkout](#inspect-or-reproduce-the-fork). A stock Kitty installation does not include the proposed settings.
 
 ### macOS
 
@@ -150,7 +150,13 @@ From the `web/` directory, the scripts work as follows.
 - `npm run offline` packages the prepared assets in `build/offline/index.html`. Pages serves the separate `build/pages/` directory.
 - The Grid font has 32,768-unit advances on its 64-column glyphs. FontTools may warn about these unsigned widths while subsetting. The outline tests verify the resulting spans.
 
-The [Pages workflow](.github/workflows/pages.yml) runs from the repository containing this workspace, outside the nested kitty checkout. Select **GitHub Actions** as the Pages source in that repository. Run **Publish WebAssembly Playground** from the Actions tab to deploy manually. Web-related changes on `main` also build and test the site. Set the repository variable `AUTO_PUBLISH_PAGES` to `true` to deploy those pushes automatically. The GitHub Pages environment reports the published URL. See [GitHub's custom workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+### Deploy to GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) automatically publishes the [playground](https://litomore.github.io/terminal-font-aware-cell-widths/) after both the Ubuntu and Windows builds and tests pass. A push to `main` triggers the workflow only when it changes a listed site asset, source file, build dependency, shared gallery input, embedded font, bundled notice or the workflow itself.
+
+Changes confined to documentation, Kitty patches, tests or asset generators skip both jobs. When adding a new build input, check the workflow's `paths` list. For example, editing `web/music.py` alone skips the workflow. Regenerating and pushing the tracks under `web/site/music/` triggers it.
+
+To republish without a source change, run [Publish WebAssembly Playground](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/pages.yml) manually from `main`. The repository uses **GitHub Actions** as its Pages source.
 
 ## Rebuild the Sideband tracks
 

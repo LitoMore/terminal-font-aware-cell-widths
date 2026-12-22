@@ -1,6 +1,6 @@
 # Ornament Grid gallery
 
-These demos illustrate [Font-Aware Cell Widths for Terminals](../README.md). The native gallery exercises the proposed `auto_glyph_width` setting with Ornament Grid and Starfall Mono. The [WebAssembly Playground](WEB.md) lets reviewers inspect the same characters in a browser.
+These demos illustrate [Font-Aware Cell Widths for Terminals](../README.md). The native gallery exercises the proposed `auto_glyph_width` setting with Ornament Grid and Starfall Mono. The [WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall) lets reviewers inspect the same characters in a browser.
 
 Run `./demo.command --gallery` from the workspace root. Press **1** through **4** or **Tab** to switch pages, and **Q** to quit. Each page is a live terminal screen. The screenshots below were captured with Kitty. The gallery draws text using Unicode, SGR colors and cursor positioning. It sends no images or explicit OSC 66 widths.
 
@@ -85,4 +85,4 @@ The gallery needs an 84 × 27 terminal with cells twice as tall as they are wide
 
 On macOS the [gallery configuration](../demo/gallery.conf) uses 18 pt Menlo and a 107% cell height. The tested sizes are 11 × 22, 15 × 30 and 22 × 44 pixels. The ordinary specimen retains its separate configuration.
 
-On Linux and WSL the launcher starts with DejaVu Sans Mono at 100% cell height. Font hinting and display scaling can change the ratio. If the artwork separates or overlaps, adjust the height for that window. For example, a 15 × 28 pixel cell needs two more pixels of height. Run `./demo.command --gallery -o 'modify_font cell_height 2px'` to get 15 × 30 cells. The [browser gallery](WEB.md) uses a fixed reference grid on all platforms.
+On Linux and WSL the launcher starts with DejaVu Sans Mono at 100% cell height. Font hinting and display scaling can change the ratio. If the artwork separates or overlaps, adjust the height for that window. For example, a 15 × 28 pixel cell needs two more pixels of height. Run `./demo.command --gallery -o 'modify_font cell_height 2px'` to get 15 × 30 cells. The [browser gallery](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall) uses a fixed reference grid on all platforms.

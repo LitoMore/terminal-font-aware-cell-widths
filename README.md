@@ -4,7 +4,7 @@ A proposal for terminals and applications to share character widths, with a work
 
 > Let the terminal measure glyphs and applications query their widths.
 
-[Read the draft RFC](docs/PROPOSAL.md) · [Try the demo](#try-the-demo) · [Explore the WebAssembly Playground](docs/WEB.md)
+**[Try the WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#width)** · [Read the draft RFC](docs/PROPOSAL.md) · [Try the patched Kitty](#try-the-patched-kitty)
 
 ## The proposal
 
@@ -18,15 +18,13 @@ Kitty is the first reference implementation and the target of a future RFC and p
 
 ## Try the demo
 
-| Platform | Try it in a browser | Run the patched terminal |
-| --- | --- | --- |
-| Windows | [Playground in PowerShell](CONTRIBUTING.md#windows-powershell) | [Linux Kitty through WSL 2 and WSLg](CONTRIBUTING.md#windows-with-wsl-2) · experimental |
-| Linux | [Playground in a shell](CONTRIBUTING.md#linux-and-macos) | [Linux build with FreeType](CONTRIBUTING.md#linux) · experimental |
-| macOS | [Playground in a shell](CONTRIBUTING.md#linux-and-macos) | [macOS build with Core Text](CONTRIBUTING.md#macos) · tested on Apple silicon |
+Open the playground in your browser on Windows, Linux or macOS. No installation or local build is required. The playground measures real font outlines and simulates the proposal. It does not run Kitty.
 
-**No build required with the [offline playground](docs/WEB.md#open-the-offline-playground).** Open the downloaded HTML file in a browser on any of the three platforms. Start with **Width lab**, compare AMD and AMG, then set **OSC 66 width** to 3. The playground measures real font outlines and simulates the proposal. It does not run Kitty.
+- [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) — Compare AMD and AMG, then set **OSC 66 width** to 3 to override the measured width.
+- [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) — Compare table alignment with local `wcwidth()` estimates and simulated query results.
+- [Starfall](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall) — Select an engine glyph and switch between **Online**, **Damaged** and **Offline**.
 
-For cursor movement, selection, copying and wrapping, [try the patched Kitty](#try-the-patched-kitty). The terminal commands below run in macOS, Linux or a WSL shell. Windows has no native Kitty build in this project.
+See the [playground guide](docs/WEB.md) for more demos and the [offline edition](docs/WEB.md#open-the-offline-playground). To test cursor movement, selection, copying and wrapping in a terminal, [try the patched Kitty](#try-the-patched-kitty).
 
 ## Keep application layouts aligned
 
@@ -34,7 +32,9 @@ If a line editor counts AMD as one cell and Kitty allocates seven, redrawing the
 
 ![The left table drifts with local wcwidth estimates. The right table aligns using one batch of queried widths.](docs/query.png)
 
-Run `./demo.command --query` after [building the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork), or select [Query in the playground](docs/WEB.md#query) for a simulation. Select a glyph with **1–7**, then try **B** to move back, **D** to delete or **R** to redraw. **V** compares the reply with actual cursor advances in Kitty.
+[Try the comparison in your browser](https://litomore.github.io/terminal-font-aware-cell-widths/#query). Select AMD and choose **Redraw** to see where each method places the next character.
+
+In Kitty, run `./demo.command --query` after [building the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). Select a glyph with **1–7**, then try **B** to move back, **D** to delete or **R** to redraw. **V** compares the reply with actual cursor advances in Kitty.
 
 The [Python client](demo/glyph_width.py) sends one batch for these four characters.
 
@@ -56,7 +56,7 @@ Only applications that use the measurements benefit. Unsupported terminals fall 
 
 Run `./demo.command --game` and press **G** to open the map. Press **E** to preview the three engine states. Press **G** again to return to the [game](docs/game.png), then fire twice at the left engine to stop the ship.
 
-[Ornament Grid](font/OrnamentGrid-Regular.ttf) and [Starfall Mono](font/StarfallMono-Regular.ttf) provide the glyphs for the demos. In **Loom**, a 64-column border can be one character. In **Relay**, an activity chart spans ten columns. In **Sideband**, each strip of the album cover spans 24 columns. Select any of them in the playground to inspect the code point and column range.
+[Ornament Grid](font/OrnamentGrid-Regular.ttf) and [Starfall Mono](font/StarfallMono-Regular.ttf) provide the glyphs for the demos. In [Loom](https://litomore.github.io/terminal-font-aware-cell-widths/#loom), a 64-column border can be one character. In [Relay](https://litomore.github.io/terminal-font-aware-cell-widths/#agents), an activity chart spans ten columns. In [Sideband](https://litomore.github.io/terminal-font-aware-cell-widths/#player), each strip of the album cover spans 24 columns. Select any of them in the playground to inspect the code point and column range.
 
 ## Interactive gallery
 
@@ -71,6 +71,12 @@ Run `./demo.command --gallery` after [setting up the fork](CONTRIBUTING.md#inspe
 See the [gallery guide](docs/GALLERY.md) for game controls and how a 65-column border fits into two characters.
 
 ## Try the patched Kitty
+
+| Platform | Run the patched terminal |
+| --- | --- |
+| Windows | [Linux Kitty through WSL 2 and WSLg](CONTRIBUTING.md#windows-with-wsl-2) · experimental |
+| Linux | [Linux build with FreeType](CONTRIBUTING.md#linux) · experimental |
+| macOS | [macOS build with Core Text](CONTRIBUTING.md#macos) · tested on Apple silicon |
 
 After the [first build](CONTRIBUTING.md#build-and-run), run `./demo.command --original` from this directory to try Simple Icons Fit. Omit `--original` to compare the cap-height variant. The demo opens a separate Kitty window with Menlo and zsh on macOS or DejaVu Sans Mono and Bash on Linux and WSL. Symbol fonts are private to the demo process. Your installed fonts and Kitty configuration stay unchanged.
 

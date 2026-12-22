@@ -2,52 +2,33 @@ name: Publish WebAssembly Playground
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/pages.yml
-      - web/site/**
-      - web/src/**
-      - web/Cargo.toml
-      - web/Cargo.lock
-      - web/package.json
-      - web/package-lock.json
-      - web/vite.config.js
-      - web/build.py
-      - web/scenes.py
-      - pyproject.toml
-      - uv.lock
-      - demo/gallery.py
-      - demo/grid.json
-      # Font files read by web/build.py and embedded by web/src/lib.rs.
-      - font/OrnamentGrid-Regular.ttf
-      - font/OrnamentMono-Regular.ttf
-      - font/SimpleIconsCaps-Regular.ttf
-      - font/SimpleIconsGrid-Regular.ttf
-      - font/StarfallMono-Regular.ttf
-      - Resources/SimpleIcons-Fit.otf
-      # Notices bundled with the playground.
-      - LICENSE
-      - web/ttf-parser-LICENSE.txt
-      - font/OFL.txt
-      - Resources/SimpleIcons-LICENSE.md
-      - Resources/DISCLAIMER.md
+    inputs:
+      publish:
+        description: Publish the tested site from main
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
 
+# Serialize releases without blocking independent PR builds.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ inputs.publish && 'pages' || github.run_id }}
 
 jobs:
   build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: WebAssembly (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -67,19 +48,20 @@ jobs:
           npm test
           npm run offline
       - name: Save the standalone playground
-        if: runner.os == 'Linux'
+        if: &publish inputs.publish && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: terminal-font-aware-cell-widths-offline
           path: build/offline/index.html
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v4
-        if: runner.os == 'Linux'
+        if: *publish
         with:
           path: build/pages
 
   deploy:
     needs: build
+    if: *publish
     runs-on: ubuntu-latest
     permissions:
       pages: write

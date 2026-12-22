@@ -62,7 +62,7 @@ Select [Glyph map](https://litomore.github.io/terminal-font-aware-cell-widths/#l
 
 The same standalone HTML works on Windows, Linux and macOS. It includes WebAssembly, fonts, music and license notices. You can disconnect from the network after downloading it.
 
-1. Sign in to GitHub and open the [playground workflow](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/pages.yml).
+1. Sign in to GitHub and open [Tests](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/tests.yml) for automatic releases or [Publish WebAssembly Playground](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/pages.yml) for manual releases.
 2. Select a successful run with a **terminal-font-aware-cell-widths-offline** artifact. Download and extract the ZIP, then open `index.html` in a browser with WebAssembly enabled.
 3. Select **Width lab** and compare AMD's measured width with an explicit three-column override.
 

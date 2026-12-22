@@ -22,7 +22,7 @@ Use a graphical Linux session with OpenGL and a UTF-8 locale. Install [Go](https
 sudo apt update
 sudo apt install git build-essential pkg-config python3 bash xz-utils fonts-dejavu-core \
   libdbus-1-dev libxcursor-dev libxrandr-dev libxi-dev libxinerama-dev \
-  libgl1-mesa-dev libxkbcommon-x11-dev libfontconfig-dev libx11-xcb-dev
+  libgl1-mesa-dev libxkbcommon-x11-dev libfontconfig-dev libx11-xcb-dev libfribidi-dev
 ```
 
 Continue with the [fork setup](#inspect-or-reproduce-the-fork). Start with `./demo.command --original` to check FreeType measurement using Simple Icons Fit. The launcher selects DejaVu Sans Mono and opens Bash without profile or startup files. The [gallery](docs/GALLERY.md#geometry-and-portability) is sensitive to the cell aspect ratio.
@@ -49,12 +49,27 @@ Each command opens a separate window. Type `exit` to leave the specimen shell or
 
 ## Verify
 
+The [Tests workflow](.github/workflows/tests.yml) checks pull requests and pushes to `main`. Changes confined to root Markdown files and `docs/` skip CI. Run **Tests** manually to exercise all four suites without publishing.
+
+| Suite | Runners | Local command |
+| --- | --- | --- |
+| Glyph Width Query client | Ubuntu, macOS | `python3 Tests/test_glyph_width.py` |
+| Patched Kitty | Ubuntu, macOS | `make kitty-test` |
+| libvterm example | macOS | `make all test` |
+| WebAssembly Playground | Ubuntu | [Build and test both editions](#build-the-web-and-offline-editions) |
+
+Each Kitty job checks out the [pinned revision and applies both patches](#inspect-or-reproduce-the-fork) before building. The live window check and full upstream suite remain separate local checks.
+
+Update [the file filters](scripts/select_tests.py) when adding a build input. Run `python3 -m unittest Tests.test_select_tests` to check which suites and deployment triggers apply.
+
+### Kitty regression tests
+
 ```sh
 make kitty-test
 (cd kitty && ./test.py)
 ```
 
-The first command builds the fork, runs Kitty's measurement and vertical placement regressions, then runs [the integration checks](demo/check.py). On Linux and WSL these check the specimen fonts, selection, wrapping, centering and OSC 66 without assuming Menlo's pixel widths. On macOS they also check the exact Menlo reference measurements and the gallery. The second command runs the full upstream suite.
+The first command builds the fork, runs Kitty's measurement, vertical placement and query regressions, then runs [the integration checks](demo/check.py). On Linux and WSL these check the specimen fonts, selection, wrapping, centering and OSC 66 without assuming Menlo's pixel widths. On macOS they also check the exact Menlo reference measurements and the gallery. The second command runs the full upstream suite.
 
 The macOS run completed 9,419 tests with three failures. Two Fira Code font-selection cases and the Go D-Bus activation test also failed on an independent, unchanged checkout of the same base revision. Native type checking reports three existing Linux CPU affinity references on macOS. Linux-targeted static checking passed. Runtime testing on Linux and WSLg remains open.
 
@@ -140,7 +155,7 @@ npm --prefix web test
 npm --prefix web run offline
 ```
 
-The [workflow](.github/workflows/pages.yml) builds and tests the playground on Ubuntu and Windows. The Ubuntu job also saves the [offline HTML artifact](docs/WEB.md#open-the-offline-playground). Only that job prepares the Pages artifact.
+The [reusable workflow](.github/workflows/pages.yml) builds and tests the playground on Ubuntu. A publishing run also saves the [offline HTML artifact](docs/WEB.md#open-the-offline-playground) and deploys the tested site without rebuilding it.
 
 From the `web/` directory, the scripts work as follows.
 
@@ -152,9 +167,9 @@ From the `web/` directory, the scripts work as follows.
 
 ### Deploy to GitHub Pages
 
-The [Pages workflow](.github/workflows/pages.yml) automatically publishes the [playground](https://litomore.github.io/terminal-font-aware-cell-widths/) after both the Ubuntu and Windows builds and tests pass. A push to `main` triggers the workflow only when it changes a listed site asset, source file, build dependency, shared gallery input, embedded font, bundled notice or the workflow itself.
+On a push to `main`, **Tests** requests publication only when a file listed in [`SITE`](scripts/select_tests.py) changes. This includes site assets, build dependencies, shared gallery inputs, embedded fonts, bundled notices and the Pages workflow itself. Pull requests and changes confined to `web/tests/` can run the web checks without deploying.
 
-Changes confined to documentation, Kitty patches, tests or asset generators skip both jobs. When adding a new build input, check the workflow's `paths` list. For example, editing `web/music.py` alone skips the workflow. Regenerating and pushing the tracks under `web/site/music/` triggers it.
+Editing `web/music.py` alone skips the web build. Regenerating and pushing the tracks under `web/site/music/` triggers it.
 
 To republish without a source change, run [Publish WebAssembly Playground](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/pages.yml) manually from `main`. The repository uses **GitHub Actions** as its Pages source.
 

@@ -1,0 +1,113 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: &docs
+      - '*.md'
+      - docs/**
+  pull_request:
+    paths-ignore: *docs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Select tests
+    runs-on: ubuntu-latest
+    outputs:
+      query: ${{ steps.select.outputs.query }}
+      kitty: ${{ steps.select.outputs.kitty }}
+      libvterm: ${{ steps.select.outputs.libvterm }}
+      web: ${{ steps.select.outputs.web }}
+      publish: ${{ steps.select.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m unittest Tests.test_select_tests
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/select_tests.py
+
+  query:
+    name: Glyph Width Query (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.query == 'true'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python3 Tests/test_glyph_width.py
+
+  kitty:
+    name: Kitty prototype (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.kitty == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: kovidgoyal/kitty
+          ref: 2db6238af56fe81f1bc26cc5df39a92b97ebeb17
+          path: kitty
+          persist-credentials: false
+      - name: Apply the prototype and query patches in order
+        run: |
+          git -C kitty apply ../patches/terminal-font-aware-cell-widths.patch
+          git -C kitty apply ../patches/04-glyph-width-query.patch
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: kitty/go.mod
+          cache-dependency-path: kitty/go.sum
+      - name: Install Linux build dependencies and reference font
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config xz-utils fonts-dejavu-core \
+            libdbus-1-dev libxcursor-dev libxrandr-dev libxi-dev libxinerama-dev \
+            libgl1-mesa-dev libxkbcommon-x11-dev libfontconfig-dev libx11-xcb-dev libfribidi-dev
+      - run: make kitty-test
+
+  libvterm:
+    name: libvterm prototype (macOS)
+    needs: changes
+    if: needs.changes.outputs.libvterm == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: make all test
+
+  playground:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.publish == 'true' }}

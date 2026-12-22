@@ -134,7 +134,7 @@ static int clearHistory(void *context) {
 
 - (void)showSamples:(NSArray<NSString *> *)samples {
     NSMutableString *s = [NSMutableString stringWithString:
-        @"\033[32mtermore\033[0m  \033[38;2;141;154;174m/  glyph widths\033[0m\r\n\r\n"
+        @"\033[32mlibvterm\033[0m  \033[38;2;141;154;174m/  glyph widths\033[0m\r\n\r\n"
          "GLYPH           UNICODE     WIDTH     CELLS     INLINE\r\n"];
     int colors[] = {37, 36, 34, 35, 32, 33, 31};
     int i = 0;

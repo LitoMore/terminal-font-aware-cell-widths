@@ -29,7 +29,7 @@
     NSWindow *window = [[NSWindow alloc] initWithContentRect:rect
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                   NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
-    window.title = [NSString stringWithFormat:@"Termore   —   zsh   ·   %@", url ? url.lastPathComponent : @"Simple Icons Fit"];
+    window.title = [NSString stringWithFormat:@"libvterm Demo   —   zsh   ·   %@", url ? url.lastPathComponent : @"Simple Icons Fit"];
     window.contentMinSize = NSMakeSize(800, 430);
     window.releasedWhenClosed = NO;
     TerminalView *view = [[TerminalView alloc] initWithFrame:rect fonts:fonts samples:samples];
@@ -60,9 +60,10 @@
                                                name:NSWindowWillCloseNotification object:nil];
     NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     NSApp.mainMenu = [NSMenu new];
-    NSMenu *app = [[NSMenu alloc] initWithTitle:@"Termore"];
-    [NSApp.mainMenu addItemWithTitle:@"Termore" action:nil keyEquivalent:@""].submenu = app;
-    [app addItemWithTitle:@"Quit Termore" action:@selector(terminate:) keyEquivalent:@"q"];
+    NSString *appName = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"];
+    NSMenu *app = [[NSMenu alloc] initWithTitle:appName];
+    [NSApp.mainMenu addItemWithTitle:appName action:nil keyEquivalent:@""].submenu = app;
+    [app addItemWithTitle:[@"Quit " stringByAppendingString:appName] action:@selector(terminate:) keyEquivalent:@"q"];
     NSMenu *file = [[NSMenu alloc] initWithTitle:@"Terminal"];
     [NSApp.mainMenu addItemWithTitle:@"Terminal" action:nil keyEquivalent:@""].submenu = file;
     [file addItemWithTitle:@"New Window" action:@selector(newSession:) keyEquivalent:@"n"];

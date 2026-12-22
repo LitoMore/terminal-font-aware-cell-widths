@@ -458,7 +458,7 @@ typedef struct {
 
 VTermState *vterm_obtain_state(VTerm *vt);
 
-// Termore: measure a zero-terminated glyph before placement and wrapping.
+// Measure a zero-terminated glyph before placement and wrapping.
 typedef int VTermGlyphWidth(const uint32_t *chars, int fallback, void *user);
 void vterm_state_set_glyph_width(VTermState *state, VTermGlyphWidth *measure, void *user);
 void  vterm_state_set_callbacks(VTermState *state, const VTermStateCallbacks *callbacks, void *user);

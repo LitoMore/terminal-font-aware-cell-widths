@@ -179,11 +179,11 @@ auto_glyph_width U+E100-U+E108
 
 The fork rounds visible width up to whole columns and centers the ink. A glyph measuring 6.3 cells takes seven. The limit is 64 cells or the terminal width, whichever is smaller. Only listed non-ASCII base characters are eligible. Keep ranges narrow. Programs that predict cursor positions independently can disagree with the display.
 
-The [draft RFC](docs/PROPOSAL.md) discusses compatibility and the 64-column limit. [Termore](docs/libvterm.md), the earlier libvterm proof of concept, remains available separately.
+The [draft RFC](docs/PROPOSAL.md) discusses compatibility and the 64-column limit. An [earlier macOS example built with libvterm](docs/libvterm.md) shows how glyph measurement and selection work independently of Kitty.
 
 ## License
 
-The [MIT License](LICENSE) covers the original code and documentation, including the WebAssembly Playground, Termore, build tools and draft RFC, except where specified below.
+The [MIT License](LICENSE) covers the original code and documentation, including the WebAssembly Playground, the libvterm example, build tools and draft RFC, except where specified below.
 
 | Component | Terms |
 | --- | --- |

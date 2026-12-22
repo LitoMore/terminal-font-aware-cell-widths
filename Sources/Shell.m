@@ -13,7 +13,7 @@
     // Construct argv and env before fork. The child goes straight to exec.
     NSMutableDictionary *env = NSProcessInfo.processInfo.environment.mutableCopy;
     env[@"TERM"] = @"xterm-256color";
-    env[@"TERM_PROGRAM"] = @"Termore";
+    env[@"TERM_PROGRAM"] = @"libvterm-demo";
     env[@"COLORTERM"] = @"truecolor";
     env[@"LANG"] = @"en_US.UTF-8";
     env[@"PS1"] = @"%F{4}%1~%f %F{2}❯%f ";
@@ -35,7 +35,7 @@
     if (pid < 0) return nil;
 
     int fd = _master;
-    _writer = dispatch_queue_create("termore.pty.write", DISPATCH_QUEUE_SERIAL);
+    _writer = dispatch_queue_create("libvterm-demo.pty.write", DISPATCH_QUEUE_SERIAL);
     _reader = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, fd, 0, dispatch_get_main_queue());
     __weak Shell *weakSelf = self;
     dispatch_source_set_event_handler(_reader, ^{

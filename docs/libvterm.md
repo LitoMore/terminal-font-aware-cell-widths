@@ -1,12 +1,12 @@
-# Termore · libvterm proof of concept
+# Early libvterm prototype for macOS
 
-Termore is the early macOS proof of concept for [Font-Aware Cell Widths for Terminals](../README.md). It runs independently of the Kitty fork used to evaluate the [draft RFC](PROPOSAL.md). It uses AppKit, Core Text, a local zsh session and a modified libvterm. It still uses the original Simple Icons Fit face.
+This example predates the [Kitty prototype](../README.md#try-the-patched-kitty) and runs independently of it. It uses AppKit, Core Text and a modified libvterm to display Simple Icons Fit glyphs in a local zsh session.
 
-![Termore's grid inspector showing the AMD wordmark across seven columns](preview.png)
+![The grid inspector showing the AMD wordmark across seven columns](preview.png)
 
 ## Run
 
-On macOS 14 or later with Xcode or Command Line Tools, run `make run` from the workspace root. `make` builds and ad hoc signs `build/Termore.app`. Run `make test` from a graphical login session for the buffer, rendering, selection and PTY tests. The tests write `build/preview.png`. No network connection is needed for this application.
+On macOS 14 or later with Xcode or Command Line Tools, run `make run` from the workspace root. `make` builds and ad hoc signs `build/libvterm-demo.app`. Run `make test` from a graphical login session for the buffer, rendering, selection and PTY tests. The tests write `build/preview.png`. No network connection is needed for this application.
 
 Press **⌘G** to show the grid and run the following command.
 

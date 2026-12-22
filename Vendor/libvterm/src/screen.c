@@ -171,7 +171,7 @@ static void damagescreen(VTermScreen *screen)
   damagerect(screen, rect);
 }
 
-// Termore: a write that crosses a glyph boundary must remove the old
+// A write that crosses a glyph boundary must remove the old
 // glyph as a unit. Otherwise its suffix attaches to the next write.
 static void clear_split(VTermScreen *screen, int row, int col)
 {

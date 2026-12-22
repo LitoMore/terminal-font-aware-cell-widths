@@ -1,5 +1,6 @@
-app := build/Termore.app/Contents
-bin := $(app)/MacOS/Termore
+bundle := build/libvterm-demo.app
+app := $(bundle)/Contents
+bin := $(app)/MacOS/libvterm-demo
 vterm := Vendor/libvterm
 files := $(wildcard $(vterm)/src/*.c) $(filter-out Sources/main.m,$(wildcard Sources/*.m))
 headers := $(wildcard $(vterm)/include/*.h $(vterm)/src/*.h Sources/*.h)
@@ -16,7 +17,7 @@ $(bin): $(files) $(headers) Sources/main.m $(wildcard Resources/*) LICENSE $(vte
 	cp LICENSE $(app)/Resources/
 	cp $(vterm)/LICENSE $(app)/Resources/libvterm-LICENSE
 	clang $(flags) $(files) Sources/main.m -o $@
-	codesign --force --sign - build/Termore.app
+	codesign --force --sign - $(bundle)
 
 run: all
 	$(bin)

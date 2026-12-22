@@ -1,8 +1,5 @@
 # Font-Aware Cell Widths for Terminals
 
-[![Tests](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/LitoMore/terminal-font-aware-cell-widths/actions/workflows/tests.yml)
-[![WebAssembly Playground](https://img.shields.io/badge/WebAssembly-Playground-654FF0)](https://litomore.github.io/terminal-font-aware-cell-widths/)
-
 A proposal for terminals and applications to share character widths, with a working Kitty prototype and interactive demos.
 
 > Let the terminal measure glyphs and applications query their widths.

@@ -6,11 +6,25 @@ A proposal for terminals and applications to share character widths, with a work
 
 **[Try the WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#width)** · [Read the draft RFC](docs/PROPOSAL.md) · [Try the patched Kitty](#try-the-patched-kitty)
 
+## Motivation
+
+While working on [Simple Icons Font](https://github.com/simple-icons/simple-icons-font), I ran into a problem with wide wordmarks like AMD and AMG. Shrinking them to fit two terminal cells made them hard to read.
+
+I created **Simple Icons Fit** so wide icons could use the full height of the font and keep their proportions. The terminal emulators I tried still reserved at most two cells per icon. Sometimes I could see the entire wordmark, but selecting it highlighted only two cells.
+
+**What if the terminal measured the glyph and gave it as many cells as it needed?**
+
+![Width lab comparison at the same font size. AMD and AMG shrink to fit two cells on the left. Automatic measurement gives AMD seven cells and AMG seventeen on the right.](docs/wordmarks.png)
+
+In [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width), select AMG and switch **OSC 66 width** from **2** to **Auto**. At the default settings, the same character goes from two cells to seventeen. Watch where the letter `B` lands.
+
+Then I started wondering what else I could draw if a single character could span an entire row. In [Loom](https://litomore.github.io/terminal-font-aware-cell-widths/#loom), I designed a 64-column ornamental border as one glyph. In [Starfall](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall), I split a spaceship into characters of different widths so the game could show damage to one engine without redrawing the hull.
+
 ## The proposal
 
 The [proposal](docs/PROPOSAL.md#proposed-behavior) applies to grid-based terminals. The terminal measures selected glyphs in whole columns. An application can ask for those column counts before padding a table or editing a line. The two sides need to agree on the count even when they use different text libraries.
 
-A font can draw a symbol wider than the cells a terminal reserves for it. Print `A`, the Simple Icons Fit wordmark U+EA76, then `B`. In the prototype's reference setup, the wordmark needs seven cells. Kitty places `B` in column 9. Selecting any part of the wordmark copies one character.
+For example, print `A`, the Simple Icons Fit AMD wordmark (U+EA76), then `B`. In the prototype's reference setup, the wordmark needs seven cells. Kitty places `B` in column 9. Selecting any part of the wordmark copies one character.
 
 In the Kitty prototype, `auto_glyph_width` lets users opt in specific Unicode ranges. Kitty measures the visible ink, rounds up to whole cells and centers the glyph in a single multicell span. Cursor movement, wrapping and selection use that span. The setting defaults to off. Explicit OSC 66 widths take priority.
 

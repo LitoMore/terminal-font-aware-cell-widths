@@ -1,0 +1,438 @@
+diff --git a/kitty/core_text.m b/kitty/core_text.m
+index 8e5009c60..b8cd2ae8c 100644
+--- a/kitty/core_text.m
++++ b/kitty/core_text.m
+@@ -940,6 +940,42 @@
+     CGContextSetTextMatrix(render_ctx, CGAffineTransformIdentity);
+ }
+ 
++// Use the font's full design height for tiles. Scaling each glyph by its own
++// ink height would erase intentional margins and break joins between rows.
++double
++cell_height_glyph_width(PyObject *s, glyph_index glyph, unsigned height) {
++    CTFontRef font = ((CTFace *)s)->ct_font;
++    const CGFloat design_height = CTFontGetAscent(font) + CTFontGetDescent(font);
++    if (design_height <= 0 || (CTFontGetSymbolicTraits(font) & kCTFontColorGlyphsTrait)) return 0;
++    CGGlyph g = glyph;
++    const CGRect bounds = CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationHorizontal, &g, NULL, 1);
++    return bounds.size.width * height / design_height;
++}
++
++bool
++render_aligned_glyph(PyObject *s, glyph_index glyph, pixel *canvas, unsigned width, unsigned height, bool fill_height) {
++    CTFontRef font = ((CTFace *)s)->ct_font;
++    const CGFloat ascent = CTFontGetAscent(font), descent = CTFontGetDescent(font);
++    if (ascent + descent <= 0 || (CTFontGetSymbolicTraits(font) & kCTFontColorGlyphsTrait)) return false;
++    RAII_CoreFoundation(CGPathRef, path, CTFontCreatePathForGlyph(font, glyph, NULL));
++    if (!path) return false;
++    const CGRect box = CGPathGetPathBoundingBox(path);
++    if (CGRectIsEmpty(box)) return false;
++    const CGFloat scale = MIN(width / box.size.width, fill_height ? height / (ascent + descent) : 1.);
++    const CGFloat mid_y = fill_height ? (ascent - descent) / 2 : CGRectGetMidY(box);
++    ensure_render_space(width, height, 1);
++    memset(buffers.render_buf, 0, (size_t)width * height);
++    RAII_CoreFoundation(CGContextRef, ctx, CGBitmapContextCreate(buffers.render_buf, width, height, 8, width, NULL, (CGBitmapInfo)kCGImageAlphaOnly));
++    if (!ctx) return false;
++    CGContextTranslateCTM(ctx, width * .5 - scale * CGRectGetMidX(box), height * .5 - scale * mid_y);
++    CGContextScaleCTM(ctx, scale, scale);
++    CGContextAddPath(ctx, path);
++    CGContextFillPath(ctx);
++    Region rect = {.right = width, .bottom = height};
++    render_alpha_mask(buffers.render_buf, canvas, &rect, &rect, width, width, 0xffffff);
++    return true;
++}
++
+ // fonts, if not NULL, holds the font for each glyph, NULL meaning font
+ static void
+ render_glyphs(CTFontRef font, CTFontRef *fonts, unsigned int width, unsigned int height, unsigned int baseline, unsigned int num_glyphs) {
+diff --git a/kitty/fast_data_types.pyi b/kitty/fast_data_types.pyi
+index 6d1eb53e9..72f80144a 100644
+--- a/kitty/fast_data_types.pyi
++++ b/kitty/fast_data_types.pyi
+@@ -1173,6 +1173,7 @@ def set_font_data(
+     font_sz_in_pts: float,
+     narrow_symbols: Tuple[Tuple[int, int, int], ...],
+     auto_glyph_width: Tuple[Tuple[int, int, int], ...],
++    glyph_vertical_alignment: Tuple[Tuple[int, int, int], ...],
+ ) -> None:
+     pass
+ 
+diff --git a/kitty/fonts.c b/kitty/fonts.c
+index 306de087e..c4bdcecb8 100644
+--- a/kitty/fonts.c
++++ b/kitty/fonts.c
+@@ -82,8 +82,20 @@ typedef struct {
+ } SymbolMap;
+ 
+ static SymbolMap *symbol_maps = NULL, *narrow_symbols = NULL, *auto_width_ranges = NULL;
+-size_t num_auto_width_ranges = 0;
+ static size_t num_symbol_maps = 0, num_narrow_symbols = 0;
++size_t num_auto_width_ranges = 0;
++static SymbolMap *vertical_alignments = NULL;
++static size_t num_vertical_alignments = 0;
++typedef enum { GLYPH_BASELINE, GLYPH_CENTER, GLYPH_FILL } VerticalPlacement;
++
++static VerticalPlacement
++vertical_placement(char_type ch) {
++    for (size_t i = 0; i < num_vertical_alignments; i++) {
++        if (ch < vertical_alignments[i].left) break;
++        if (ch <= vertical_alignments[i].right) return (VerticalPlacement)vertical_alignments[i].font_idx;
++    }
++    return GLYPH_BASELINE;
++}
+ 
+ typedef enum { SPACER_STRATEGY_UNKNOWN, SPACERS_BEFORE, SPACERS_AFTER, SPACERS_IOSEVKA } SpacerStrategy;
+ 
+@@ -1050,6 +1062,10 @@ measured_glyph_width(id_type window_id, char_type ch, CellAttrs attrs, TextCache
+     Font *font = fg->fonts + idx;
+     const glyph_index glyph = glyph_id_for_codepoint(font->face, ch);
+     if (!glyph) return 0;
++    if (vertical_placement(ch) == GLYPH_FILL) {
++        const double width = cell_height_glyph_width(font->face, glyph, fg->fcm.cell_height);
++        if (width > 0) return (unsigned)MIN(MAX_MEASURED_WIDTH, ceil(width / fg->fcm.cell_width));
++    }
+     const int pixels = get_glyph_width(font->face, glyph);
+     return pixels > 0 ? ((unsigned)pixels + fg->fcm.cell_width - 1) / fg->fcm.cell_width : 0;
+ }
+@@ -1938,6 +1954,10 @@ render_group(
+         ri.canvas_width = canvas_width;
+         ri.rendered_width = num_glyphs * scaled_metrics.cell_width;
+         // dump_sprite(canvas, scaled_metrics.cell_width * num_scaled_cells, scaled_metrics.cell_height);
++    } else if (rf.align.horizontal == CENTER_INK && rf.align.vertical != GLYPH_BASELINE && num_glyphs == 1 && !was_colored &&
++               render_aligned_glyph(font->face, info[0].codepoint, canvas, canvas_width, scaled_metrics.cell_height, rf.align.vertical == GLYPH_FILL)) {
++        // The vertical policy is in the sprite key, separate from OSC 66 alignment.
++        ri.canvas_width = ri.rendered_width = canvas_width;
+     } else {
+         render_glyphs_in_cells(
+             font->face,
+@@ -3057,6 +3077,7 @@ render_line(
+                 RENDER
+                 cell_font.subscale_n = cell_font.subscale_d = 0;
+                 cell_font.align.horizontal = CENTER_INK;
++                cell_font.align.vertical = vertical_placement(first_ch);
+                 const unsigned width = mcd_x_limit(cpu_cell);
+                 render_run(fg, cpu_cell, gpu_cell, width, cell_font, false, true, -1, disable_ligature_strategy, line->text_cache, dir);
+                 run_font = basic_font;
+@@ -3169,6 +3190,9 @@ clear_symbol_maps(void) {
+         symbol_maps = NULL;
+         num_symbol_maps = 0;
+     }
++    free(vertical_alignments);
++    vertical_alignments = NULL;
++    num_vertical_alignments = 0;
+     free(auto_width_ranges);
+     auto_width_ranges = NULL;
+     num_auto_width_ranges = 0;
+@@ -3206,11 +3230,11 @@ set_symbol_maps(SymbolMap **maps, size_t *num, const PyObject *sm) {
+ 
+ static PyObject *
+ set_font_data(PyObject UNUSED *m, PyObject *args) {
+-    PyObject *sm, *ns, *aw;
++    PyObject *sm, *ns, *aw, *va;
+     Py_CLEAR(descriptor_for_idx);
+     if (!PyArg_ParseTuple(
+             args,
+-            "OIIIIO!dO!O!",
++            "OIIIIO!dO!O!O!",
+             &descriptor_for_idx,
+             &descriptor_indices.bold,
+             &descriptor_indices.italic,
+@@ -3222,13 +3246,16 @@ set_font_data(PyObject UNUSED *m, PyObject *args) {
+             &PyTuple_Type,
+             &ns,
+             &PyTuple_Type,
+-            &aw))
++            &aw,
++            &PyTuple_Type,
++            &va))
+         return NULL;
+     Py_INCREF(descriptor_for_idx);
+     free_font_groups();
+     clear_symbol_maps();
+     set_symbol_maps(&symbol_maps, &num_symbol_maps, sm);
+-    if (PyTuple_GET_SIZE(aw) && !set_symbol_maps(&auto_width_ranges, &num_auto_width_ranges, aw)) {
++    if ((PyTuple_GET_SIZE(aw) && !set_symbol_maps(&auto_width_ranges, &num_auto_width_ranges, aw)) ||
++        (PyTuple_GET_SIZE(va) && !set_symbol_maps(&vertical_alignments, &num_vertical_alignments, va))) {
+         clear_symbol_maps();
+         return NULL;
+     }
+diff --git a/kitty/fonts.h b/kitty/fonts.h
+index e77b7be60..d5a63fffb 100644
+--- a/kitty/fonts.h
++++ b/kitty/fonts.h
+@@ -71,6 +71,8 @@ unsigned measured_glyph_width(id_type, char_type, CellAttrs, TextCache *);
+ // API that font backends need to implement
+ unsigned int glyph_id_for_codepoint(const PyObject *, char_type);
+ int get_glyph_width(PyObject *, glyph_index);
++double cell_height_glyph_width(PyObject *, glyph_index, unsigned cell_height);
++bool render_aligned_glyph(PyObject *, glyph_index, pixel *, unsigned width, unsigned height, bool fill_height);
+ bool is_glyph_empty(PyObject *, glyph_index);
+ hb_font_t *harfbuzz_font_for_face(PyObject *);
+ bool set_size_for_face(PyObject *, unsigned int, bool, FONTS_DATA_HANDLE);
+diff --git a/kitty/fonts/render.py b/kitty/fonts/render.py
+index 50702afe7..b066c927c 100644
+--- a/kitty/fonts/render.py
++++ b/kitty/fonts/render.py
+@@ -228,7 +228,8 @@ def set_font_family(opts: Options | None = None, override_font_size: float | Non
+     start_font_files_selection(opts, families, threaded, builtin_nerd_font_path)
+     # The descriptors for the bold, italic and bold-italic faces are at indices 1, 2 and 3
+     aw = tuple((a, b, v) for (a, b), v in coalesce_symbol_maps(opts.auto_glyph_width).items())
+-    set_font_data(descriptor_for_idx, 1, 2, 3, len(families), sm, sz, ns, aw)
++    va = tuple((a, b, v) for (a, b), v in coalesce_symbol_maps(opts.glyph_vertical_alignment).items())
++    set_font_data(descriptor_for_idx, 1, 2, 3, len(families), sm, sz, ns, aw, va)
+ 
+ 
+ if TYPE_CHECKING:
+@@ -255,18 +256,21 @@ def __init__(
+         symbol_map_paths: dict[tuple[int, int], str] | None = None,
+         modify_font: dict[str, FontModification] | None = None,
+         auto_glyph_width: dict[tuple[int, int], int] | None = None,
++        glyph_vertical_alignment: dict[tuple[int, int], int] | None = None,
+     ):
+         self.family, self.size, self.dpi = family, size, dpi
+         self.modify_font = modify_font or {}
+         self.main_face_path = main_face_path
+         self.main_face_descriptor = main_face_descriptor
+         self.auto_glyph_width = auto_glyph_width or {}
++        self.glyph_vertical_alignment = glyph_vertical_alignment or {}
+         self.symbol_map_paths = symbol_map_paths or {}
+ 
+     def __enter__(self) -> tuple[dict[tuple[int, int, int], bytes], int, int]:
+         global descriptor_overrides
+         opts = defaults._replace(font_family=parse_font_spec(self.family), font_size=self.size, symbol_map=self.symbol_map_paths, modify_font=self.modify_font)
+         opts.auto_glyph_width = self.auto_glyph_width
++        opts.glyph_vertical_alignment = self.glyph_vertical_alignment
+         set_options(opts)
+         sprites = {}
+ 
+diff --git a/kitty/freetype.c b/kitty/freetype.c
+index d03a48228..f843e121f 100644
+--- a/kitty/freetype.c
++++ b/kitty/freetype.c
+@@ -21,6 +21,7 @@
+ #endif
+ 
+ #include FT_BITMAP_H
++#include FT_OUTLINE_H
+ #include FT_TRUETYPE_TABLES_H
+ #include FT_MULTIPLE_MASTERS_H
+ #include FT_SFNT_NAMES_H
+@@ -649,6 +650,49 @@ is_glyph_empty(PyObject *s, glyph_index g) {
+ #undef M
+ }
+ 
++// Work on a freshly loaded outline in the glyph slot. No changes to the
++// shared face size or transform survive a measured glyph.
++static bool
++alignment_outline(FT_Face face, glyph_index glyph, bool fill_height, FT_BBox *box) {
++    const FT_Int32 flags = fill_height ? (FT_LOAD_NO_SCALE | FT_LOAD_IGNORE_TRANSFORM) : FT_LOAD_NO_HINTING;
++    if (FT_Load_Glyph(face, glyph, flags | FT_LOAD_NO_BITMAP) || face->glyph->format != FT_GLYPH_FORMAT_OUTLINE) return false;
++    FT_Outline_Get_CBox(&face->glyph->outline, box);
++    return box->xMax > box->xMin && box->yMax > box->yMin && face->ascender > face->descender;
++}
++
++double
++cell_height_glyph_width(PyObject *s, glyph_index glyph, unsigned height) {
++    FT_Face face = ((Face *)s)->face;
++    FT_BBox box;
++    if (!alignment_outline(face, glyph, true, &box)) return 0;
++    return (double)(box.xMax - box.xMin) * height / (face->ascender - face->descender);
++}
++
++bool
++render_aligned_glyph(PyObject *s, glyph_index glyph, pixel *canvas, unsigned width, unsigned height, bool fill_height) {
++    FT_Face face = ((Face *)s)->face;
++    FT_BBox box;
++    if (!alignment_outline(face, glyph, fill_height, &box)) return false;
++    // Unscaled outlines are in font units, sized outlines in 26.6 pixels.
++    const double scale = MIN((double)width / (box.xMax - box.xMin), fill_height ? (double)height / (face->ascender - face->descender) : 1. / 64);
++    const double mid_x = .5 * (box.xMin + box.xMax);
++    const double mid_y = .5 * (fill_height ? face->ascender + face->descender : box.yMin + box.yMax);
++    FT_Outline *outline = &face->glyph->outline;
++    for (int i = 0; i < outline->n_points; i++) {
++        FT_Vector *pt = &outline->points[i];
++        pt->x = lround(64 * (width * .5 + scale * (pt->x - mid_x)));
++        pt->y = lround(64 * (height * .5 + scale * (pt->y - mid_y)));
++    }
++    FT_Bitmap mask = {.width = width, .rows = height, .pitch = (int)width, .num_grays = 256, .pixel_mode = FT_PIXEL_MODE_GRAY};
++    mask.buffer = calloc(height, width);
++    if (!mask.buffer) return false;
++    const FT_Error err = FT_Outline_Get_Bitmap(library, outline, &mask);
++    Region rect = {.right = width, .bottom = height};
++    if (!err) render_alpha_mask(mask.buffer, canvas, &rect, &rect, width, width, 0xffffff);
++    free(mask.buffer);
++    return !err;
++}
++
+ int
+ get_glyph_width(PyObject *s, glyph_index g) {
+     Face *self = (Face *)s;
+diff --git a/kitty/options/definition.py b/kitty/options/definition.py
+index b6e019602..8d88d4817 100644
+--- a/kitty/options/definition.py
++++ b/kitty/options/definition.py
+@@ -128,6 +128,23 @@
+ )
+ 
+ 
++opt(
++    '+glyph_vertical_alignment',
++    'U+E110-U+E112 fill',
++    option_type='glyph_vertical_alignment',
++    add_to_default=False,
++    long_text="""
++Choose vertical placement for characters enabled by :opt:`auto_glyph_width`.
++The default :code:`baseline` uses the normal text baseline. :code:`center`
++centers the ink vertically at the normal size. :code:`fill` scales a single
++outline glyph uniformly so its font ascent and descent span the cell height,
++including extra line spacing. Its width is measured at that scale. Use fonts
++with matching design metrics and edges for seamless vertical joins. The
++available columns can limit the scale. OSC 66 sizing is unaffected.
++""",
++)
++
++
+ opt(
+     '+narrow_symbols',
+     'U+E0A0-U+E0A3,U+E0C0-U+E0C7 1',
+diff --git a/kitty/options/parse.py b/kitty/options/parse.py
+index d66a3c6b7..e44cd20e7 100644
+--- a/kitty/options/parse.py
++++ b/kitty/options/parse.py
+@@ -15,9 +15,9 @@
+     custom_shaders, deprecated_adjust_line_height, deprecated_hide_window_decorations_aliases,
+     deprecated_input_delay, deprecated_macos_show_window_title_in_menubar_alias,
+     deprecated_render_options, deprecated_scrollback_indicator_opacity, deprecated_send_text,
+-    disable_ligatures, edge_width, env, filter_notification, font_features, gpu_driver,
+-    hide_window_decorations, ime_preedit_style, macos_option_as_alt, macos_titlebar_color, menu_map,
+-    modify_font, mouse_hide_wait, narrow_symbols, notify_on_cmd_finish, optional_edge_width,
++    disable_ligatures, edge_width, env, filter_notification, font_features, glyph_vertical_alignment,
++    gpu_driver, hide_window_decorations, ime_preedit_style, macos_option_as_alt, macos_titlebar_color,
++    menu_map, modify_font, mouse_hide_wait, narrow_symbols, notify_on_cmd_finish, optional_edge_width,
+     parse_font_spec, parse_map, parse_mouse_map, paste_actions, pointer_shape_when_dragging,
+     remap_modifiers, remote_control_password, render_interval, resize_debounce_time, scrollback_lines,
+     scrollback_pager_history_size, scrollbar_color, shell_integration, show_hyperlink_targets,
+@@ -1057,6 +1057,10 @@ def foreground(self, val: str, ans: dict[str, typing.Any]) -> None:
+     def forward_stdio(self, val: str, ans: dict[str, typing.Any]) -> None:
+         ans['forward_stdio'] = to_bool(val)
+ 
++    def glyph_vertical_alignment(self, val: str, ans: dict[str, typing.Any]) -> None:
++        for k, v in glyph_vertical_alignment(val):
++            ans["glyph_vertical_alignment"][k] = v
++
+     def gpu_driver(self, val: str, ans: dict[str, typing.Any]) -> None:
+         ans['gpu_driver'] = gpu_driver(val)
+ 
+@@ -1679,6 +1683,7 @@ def create_result_dict() -> dict[str, typing.Any]:
+         'exe_search_path': {},
+         'filter_notification': {},
+         'font_features': {},
++        'glyph_vertical_alignment': {},
+         'kitten_alias': {},
+         'menu_map': {},
+         'modify_font': {},
+diff --git a/kitty/options/types.py b/kitty/options/types.py
+index 24f26b277..adadda674 100644
+--- a/kitty/options/types.py
++++ b/kitty/options/types.py
+@@ -378,6 +378,7 @@
+     'force_ltr',
+     'foreground',
+     'forward_stdio',
++    'glyph_vertical_alignment',
+     'gpu_driver',
+     'hide_window_decorations',
+     'hyperlink_target_position',
+@@ -758,6 +759,7 @@ class Options:
+     exe_search_path: dict[str, str] = {}
+     filter_notification: dict[str, str] = {}
+     font_features: dict[str, tuple[kitty.fast_data_types.ParsedFontFeature, ...]] = {}
++    glyph_vertical_alignment: dict[tuple[int, int], int] = {}
+     kitten_alias: dict[str, str] = {}
+     menu_map: dict[tuple[str, ...], str] = {}
+     modify_font: dict[str, kitty.fonts.FontModification] = {}
+@@ -890,6 +892,7 @@ def __setattr__(self, key: str, val: typing.Any) -> typing.Any:
+ defaults.exe_search_path = {}
+ defaults.filter_notification = {}
+ defaults.font_features = {}
++defaults.glyph_vertical_alignment = {}
+ defaults.kitten_alias = {}
+ defaults.menu_map = {}
+ defaults.modify_font = {}
+diff --git a/kitty/options/utils.py b/kitty/options/utils.py
+index 334df2133..65e740c46 100644
+--- a/kitty/options/utils.py
++++ b/kitty/options/utils.py
+@@ -1412,6 +1412,13 @@ def auto_glyph_width(val: str) -> Iterable[tuple[tuple[int, int], int]]:
+         yield span, 1
+ 
+ 
++def glyph_vertical_alignment(val: str) -> Iterable[tuple[tuple[int, int], int]]:
++    for span, mode in symbol_map_parser(val):
++        if span[0] < 0x80 or mode not in ('baseline', 'center', 'fill'):
++            raise ValueError('Expected non-ASCII Unicode ranges followed by baseline, center or fill')
++        yield span, ('baseline', 'center', 'fill').index(mode)
++
++
+ def narrow_symbols(val: str) -> Iterable[tuple[tuple[int, int], int]]:
+     for x, y in symbol_map_parser(val, min_size=1):
+         yield x, int(y or 1)
+diff --git a/kitty_tests/fonts.py b/kitty_tests/fonts.py
+index 06c866d43..4d87c509e 100644
+--- a/kitty_tests/fonts.py
++++ b/kitty_tests/fonts.py
+@@ -633,6 +633,36 @@ def tearDown(self):
+ 
+ 
+ class Rendering(FontBaseTest):
++    def test_glyph_vertical_alignment(self):
++        from kitty.config import parse_config
++        from kitty.options.utils import glyph_vertical_alignment
++
++        alignment = parse_config(['glyph_vertical_alignment U+03A9 center', 'glyph_vertical_alignment U+03B1-U+03B2 fill'])['glyph_vertical_alignment']
++        self.ae(alignment, {(0x3A9, 0x3A9): 1, (0x3B1, 0x3B2): 2})
++        with self.assertRaises(ValueError):
++            tuple(glyph_vertical_alignment('U+03A9 stretch'))
++        tall = {'cell_height': FontModification(ModificationType.cell_height, ModificationValue(200, ModificationUnit.percent))}
++        ctx = partial(
++            setup_for_testing, main_face_path=self.path_for_font('DejaVuSansMono.ttf'), size=36, dpi=72, modify_font=tall, glyph_vertical_alignment=alignment
++        )
++        with ctx(auto_glyph_width={(0x3A9, 0x3B2): 1}) as (sprites, cw, ch):
++            s = Screen(None, 2, 30)
++            s.draw('Ωα')
++            line = s.line(0)
++            self.ae(line.width(0), 1)
++            self.assertGreater(line.width(1), 1)
++            test_render_line(line)
++            key = sprite_idx_to_pos(line.sprite_at(0), setup_for_testing.xnum, setup_for_testing.ynum)
++            rows = [i // cw for i, pixel in enumerate(array.array('I', sprites[key])[: cw * ch]) if pixel & 255]
++            self.assertLessEqual(abs(min(rows) - (ch - 1 - max(rows))), 1)
++            before = s.cursor.x
++            draw_multicell(s, 'α', width=3)
++            self.ae(s.cursor.x, before + 3)
++        with ctx():
++            s = Screen(None, 1, 30)
++            s.draw('α')
++            self.ae(s.cursor.x, 1)
++
+     def test_auto_glyph_width(self):
+         from kitty.config import parse_config
+ 
+@@ -640,7 +670,7 @@ def test_auto_glyph_width(self):
+         # Omega spans more cells than can be encoded by OSC 66.
+         opts = parse_config(['auto_glyph_width U+03A9,U+E000-U+E002', 'auto_glyph_width U+E100'])
+         ranges = opts['auto_glyph_width']
+-        self.ae(set(ranges), {(0x3a9, 0x3a9), (0xe000, 0xe002), (0xe100, 0xe100)})
++        self.ae(set(ranges), {(0x3A9, 0x3A9), (0xE000, 0xE002), (0xE100, 0xE100)})
+         narrow = {'cell_width': FontModification(ModificationType.cell_width, ModificationValue(10, ModificationUnit.percent))}
+         ctx = partial(setup_for_testing, main_face_path=self.path_for_font('DejaVuSansMono.ttf'), size=48, dpi=72, modify_font=narrow)
+         with ctx(auto_glyph_width=ranges) as (sprites, cw, ch):
+@@ -656,7 +686,7 @@ def test_auto_glyph_width(self):
+             ink = set()
+             for i in range(width):
+                 key = sprite_idx_to_pos(line.sprite_at(1 + i), setup_for_testing.xnum, setup_for_testing.ynum)
+-                for j, pixel in enumerate(array.array('I', sprites[key])[:cw * ch]):
++                for j, pixel in enumerate(array.array('I', sprites[key])[: cw * ch]):
+                     if pixel & 255:
+                         ink.add(i * cw + j % cw)
+             self.assertLessEqual(abs(min(ink) - (width * cw - 1 - max(ink))), 1)

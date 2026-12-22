@@ -1,0 +1,19 @@
+[package]
+name = "terminal-font-aware-cell-widths"
+version = "0.1.0"
+license = "MIT"
+description = "A proposal for font-aware cell widths in terminals, with a Kitty prototype and interactive demos of glyph measurement and width queries."
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ttf-parser = {version = "=0.25.1", default-features = false, features = ["std"]}
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

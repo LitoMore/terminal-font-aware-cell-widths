@@ -1,0 +1,176 @@
+# Font-Aware Cell Widths for Terminals
+
+A proposal for terminals and applications to share character widths, with a working Kitty prototype and interactive demos.
+
+> Let the terminal measure glyphs and applications query their widths.
+
+[Read the draft RFC](docs/PROPOSAL.md) · [Try the demo](#try-the-demo) · [Explore the WebAssembly Playground](docs/WEB.md)
+
+## The proposal
+
+The [proposal](docs/PROPOSAL.md#proposed-behavior) applies to grid-based terminals. The terminal measures selected glyphs in whole columns. An application can ask for those column counts before padding a table or editing a line. The two sides need to agree on the count even when they use different text libraries.
+
+A font can draw a symbol wider than the cells a terminal reserves for it. Print `A`, the Simple Icons Fit wordmark U+EA76, then `B`. In the prototype's reference setup, the wordmark needs seven cells. Kitty places `B` in column 9. Selecting any part of the wordmark copies one character.
+
+In the Kitty prototype, `auto_glyph_width` lets users opt in specific Unicode ranges. Kitty measures the visible ink, rounds up to whole cells and centers the glyph in a single multicell span. Cursor movement, wrapping and selection use that span. The setting defaults to off. Explicit OSC 66 widths take priority.
+
+Kitty is the first reference implementation and the target of a future RFC and pull request. Other implementers can start with the [portability checklist](docs/PROPOSAL.md#implementing-this-in-another-terminal). Review the [base patch](patches/terminal-font-aware-cell-widths.patch), the separate [query experiment](patches/04-glyph-width-query.patch) and the [open questions](docs/PROPOSAL.md#compatibility-and-review-questions). Nothing has been submitted upstream.
+
+## Try the demo
+
+| Platform | Try it in a browser | Run the patched terminal |
+| --- | --- | --- |
+| Windows | [Playground in PowerShell](CONTRIBUTING.md#windows-powershell) | [Linux Kitty through WSL 2 and WSLg](CONTRIBUTING.md#windows-with-wsl-2) · experimental |
+| Linux | [Playground in a shell](CONTRIBUTING.md#linux-and-macos) | [Linux build with FreeType](CONTRIBUTING.md#linux) · experimental |
+| macOS | [Playground in a shell](CONTRIBUTING.md#linux-and-macos) | [macOS build with Core Text](CONTRIBUTING.md#macos) · tested on Apple silicon |
+
+**No build required with the [offline playground](docs/WEB.md#open-the-offline-playground).** Open the downloaded HTML file in a browser on any of the three platforms. Start with **Width lab**, compare AMD and AMG, then set **OSC 66 width** to 3. The playground measures real font outlines and simulates the proposal. It does not run Kitty.
+
+For cursor movement, selection, copying and wrapping, [try the patched Kitty](#try-the-patched-kitty). The terminal commands below run in macOS, Linux or a WSL shell. Windows has no native Kitty build in this project.
+
+## Keep application layouts aligned
+
+If a line editor counts AMD as one cell and Kitty allocates seven, redrawing the next word can erase the logo. The experimental **Glyph Width Query** lets the application ask Kitty how many columns to reserve before it writes.
+
+![The left table drifts with local wcwidth estimates. The right table aligns using one batch of queried widths.](docs/query.png)
+
+Run `./demo.command --query` after [building the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork), or select [Query in the playground](docs/WEB.md#query) for a simulation. Select a glyph with **1–7**, then try **B** to move back, **D** to delete or **R** to redraw. **V** compares the reply with actual cursor advances in Kitty.
+
+The [Python client](demo/glyph_width.py) sends one batch for these four characters.
+
+```python
+from demo.glyph_width import Terminal
+
+terminal = Terminal()
+widths = terminal.glyph_widths(["A", "中", "", ""])
+print(terminal.status, widths)  # query [1, 2, 7, 17] in the Fit reference setup
+```
+
+Only applications that use the measurements benefit. Unsupported terminals fall back to local estimates. See the [protocol, fallback behavior and limits](docs/GLYPH_WIDTH_QUERY.md).
+
+## What a single character can do
+
+![Starfall glyph map showing five characters across an engine row and three interchangeable engine states](docs/game-grid.png)
+
+**One box is one character.** The first three rows each use a single 64-column glyph. Through the engine, each row uses five characters spanning **4 + 10 + 17 + 19 + 14** columns. The six cyan characters form the left engine. A hit swaps those six characters while the surrounding armor stays in place.
+
+Run `./demo.command --game` and press **G** to open the map. Press **E** to preview the three engine states. Press **G** again to return to the [game](docs/game.png), then fire twice at the left engine to stop the ship.
+
+[Ornament Grid](font/OrnamentGrid-Regular.ttf) and [Starfall Mono](font/StarfallMono-Regular.ttf) provide the glyphs for the demos. In **Loom**, a 64-column border can be one character. In **Relay**, an activity chart spans ten columns. In **Sideband**, each strip of the album cover spans 24 columns. Select any of them in the playground to inspect the code point and column range.
+
+## Interactive gallery
+
+Run `./demo.command --gallery` after [setting up the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). The native gallery needs [1:2 cells](docs/GALLERY.md#geometry-and-portability). Press **1–4** to switch pages and **Q** to exit. On page **1**, press **T** to cycle through Candy, Circuit, Gothic and Modular. Use **+** and **−** to resize a border or table. On page **3**, press **B** to swap Sun Eater for the Bone Wyrm.
+
+| [1 · Candy Orbit](docs/borders.png) | [1 · Power Bus](docs/circuit.png) |
+| --- | --- |
+| ![Pink ribbons, heart charms and a winged heart](docs/borders.png) | ![Circuit board traces and a hexagonal power core](docs/circuit.png) |
+| [2 · Agent console](docs/agents.png) | [4 · Silent player](docs/player.png) |
+| ![Agent task table](docs/agents.png) | ![Player interface](docs/player.png) |
+
+See the [gallery guide](docs/GALLERY.md) for game controls and how a 65-column border fits into two characters.
+
+## Try the patched Kitty
+
+After the [first build](CONTRIBUTING.md#build-and-run), run `./demo.command --original` from this directory to try Simple Icons Fit. Omit `--original` to compare the cap-height variant. The demo opens a separate Kitty window with Menlo and zsh on macOS or DejaVu Sans Mono and Bash on Linux and WSL. Symbol fonts are private to the demo process. Your installed fonts and Kitty configuration stay unchanged.
+
+The captions and the **CELLS** column show the difference between cursor positions reported by the terminal before and after printing each glyph. Drag across the middle of a divider, copy it and paste it into a text editor. The highlight covers the divider and the clipboard contains a single Unicode character.
+
+Try these commands in the demo shell.
+
+```sh
+printf 'A\uEA76B\n'
+printf '\033]66;w=3;\uEA76\a\n'
+printf '\uE104\n'
+printf '%78s\uEA76!\n' ''
+```
+
+The first command prints AMD between two letters. The second requests exactly three cells using [OSC 66](https://sw.kovidgoyal.net/kitty/text-sizing-protocol/). The third draws a laurel divider. In the initial 82-column window, the last command leaves four columns free so the whole wordmark wraps to the next line.
+
+## Compare vertical placement
+
+![Kitty comparing baseline, centered and full-height wordmarks and three-row frames](docs/alignment.png)
+
+The three columns keep the 120% cell height. Each frame uses the same three outlines at different code points so that the modes can be compared in one window. The counts below are macOS reference measurements. Font metrics and display scaling can change them on other systems.
+
+| Mode | Placement | Frame glyphs | Columns per row |
+| --- | --- | --- | ---: |
+| `baseline` | Retain the normal text baseline | U+E110–U+E112 | 15 |
+| `center` | Center the ink vertically at normal size | U+E113–U+E115 | 15 |
+| `fill` | Scale the font's ascent-to-descent region to the line height | U+E116–U+E118 | 20 |
+
+Print a connected frame with this command. Repeat the middle glyph on its own row to extend the frame.
+
+```sh
+printf '\uE116\n\uE117\n\uE118\n'
+```
+
+The wordmarks illustrate two font designs. The baseline column uses the cap-height subset by default. Center and fill share the same full-em outlines from [Simple Icons Grid](font/SimpleIconsGrid-Regular.ttf). AMD occupies 7 and 10 columns in these two modes, AMG occupies 17 and 23. The center and fill columns use private aliases so all three modes can appear together. To print the original AMG code point in the demo, run `printf '\uEA7A\n'`. The difference between baseline and center includes a change of font. The frame isolates the placement setting.
+
+Use the following settings to reproduce the frame comparison in the fork with Ornament Mono available.
+
+```conf
+symbol_map U+E110-U+E118 Ornament Mono
+auto_glyph_width U+E110-U+E118
+glyph_vertical_alignment U+E110-U+E112 baseline
+glyph_vertical_alignment U+E113-U+E115 center
+glyph_vertical_alignment U+E116-U+E118 fill
+```
+
+Only characters enabled by `auto_glyph_width` use the placement setting. The default is `baseline`. Fill scales both axes together before rounding up to columns. It keeps intentional blank space inside the design region. Seamless joins require matching rail positions and widths, with the outlines reaching the ascent and descent at each join. If the window or the 64-column limit forces a smaller scale, the joins may separate.
+
+## Compare the baseline fonts
+
+| Launch | Face | AMD U+EA76 | AMG U+EA7A |
+| --- | --- | ---: | ---: |
+| `./demo.command` | [Simple Icons Caps](font/SimpleIconsCaps-Regular.ttf) | 6 | 13 |
+| `./demo.command --original` | [Simple Icons Fit](Resources/SimpleIcons-Fit.otf) | 7 | 17 |
+
+These are measurements on macOS with 18 pt Menlo at 144 dpi and 22-pixel cells. They can change with the font, cell width or display. Both modes honor the three-cell OSC 66 request.
+
+The original marks start at the baseline and rise a full em. Menlo's capital H rises 1493/2048 em. [Simple Icons Caps](font/build_icons.py) scales both axes uniformly to match that height and baseline. It contains only the two demo marks, preserves their code points and includes no Menlo outlines. The new AMD outline measures just over five cells here, so it gets six.
+
+## Ornament Mono
+
+[Ornament Mono](font/OrnamentMono-Regular.ttf) is a decorative font drawn for this project. Each divider is one outline design with its own advance. [The source](font/build.py) builds nine dividers and the three sections of the frame from paths. Run `./demo.command --catalog` to see the [full divider catalog](docs/kitty.png).
+
+| Code point | Design | Cells in the catalog |
+| --- | --- | ---: |
+| U+E100 | Facet | 4 |
+| U+E101 | Polaris | 7 |
+| U+E102 | Lattice | 11 |
+| U+E103 | Orbit | 15 |
+| U+E104 | Laurel | 19 |
+| U+E105 | Pulse | 24 |
+| U+E106 | Marquee | 29 |
+| U+E107 | Braid | 35 |
+| U+E108 | Horizon | 47 |
+
+## Use the setting
+
+The fork disables automatic measurement by default. In [the demo configuration](demo/kitty.conf), `symbol_map` selects a face and `auto_glyph_width` enables measurement for individual code points or inclusive ranges.
+
+```conf
+symbol_map U+EA76,U+EA7A Simple Icons Caps
+symbol_map U+E100-U+E108 Ornament Mono
+auto_glyph_width U+EA76,U+EA7A
+auto_glyph_width U+E100-U+E108
+```
+
+The fork rounds visible width up to whole columns and centers the ink. A glyph measuring 6.3 cells takes seven. The limit is 64 cells or the terminal width, whichever is smaller. Only listed non-ASCII base characters are eligible. Keep ranges narrow. Programs that predict cursor positions independently can disagree with the display.
+
+The [draft RFC](docs/PROPOSAL.md) discusses compatibility and the 64-column limit. [Termore](docs/libvterm.md), the earlier libvterm proof of concept, remains available separately.
+
+## License
+
+The [MIT License](LICENSE) covers the original code and documentation, including the WebAssembly Playground, Termore, build tools and draft RFC, except where specified below.
+
+| Component | Terms |
+| --- | --- |
+| Kitty prototype and all [Kitty patches](patches/) | [GPL-3.0-only](patches/kitty-LICENSE), following Kitty upstream |
+| Ornament Mono, Ornament Grid, Starfall Mono and Starfall Color, including their original glyph artwork | [SIL Open Font License 1.1](font/OFL.txt) |
+| Simple Icons Fit and the unofficial Caps and Grid subsets | [CC0 1.0](Resources/SimpleIcons-LICENSE.md). See the [brand and icon disclaimer](Resources/DISCLAIMER.md) for third-party rights. |
+| Sideband compositions and recordings | [CC0 1.0](web/site/music/NOTICE.txt) |
+| Bundled libraries | [libvterm](Vendor/libvterm/LICENSE) and [ttf-parser](web/ttf-parser-LICENSE.txt) retain their MIT notices. |
+
+The playground includes the licenses for its code, fonts and music under **Notices**, including in the offline version.

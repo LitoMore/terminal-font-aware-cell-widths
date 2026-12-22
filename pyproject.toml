@@ -1,0 +1,10 @@
+[project]
+name = "terminal-font-aware-cell-widths"
+version = "0.1.0"
+license = "MIT"
+description = "A proposal for font-aware cell widths in terminals, with a Kitty prototype and interactive demos of glyph measurement and width queries."
+requires-python = ">=3.13"
+dependencies = ["fonttools==4.69.1"]
+
+[dependency-groups]
+fonts = ["shapely==2.2.0"]

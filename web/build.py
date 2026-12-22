@@ -1,0 +1,137 @@
+"""Prepare the fonts, WebAssembly and layout data consumed by Vite."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from fontTools import subset
+from fontTools.ttLib import TTFont
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+BUILD = ROOT / "build"
+OUT = WEB / "site" / "generated"
+FONT = BUILD / "web-fonts"
+sys.path.insert(0, str(ROOT / "demo"))
+import gallery as native
+from scenes import DIVIDERS, scenes
+
+
+def shrink(source, name, points):
+    font = TTFont(ROOT / source, recalcTimestamp=False)
+    options = subset.Options()
+    options.name_IDs = ["*"]
+    sub = subset.Subsetter(options)
+    sub.populate(unicodes=points)
+    sub.subset(font)
+    font.save(FONT / name)
+
+
+def manifest():
+    gallery = scenes()
+    used = {
+        ord(ch)
+        for screen in gallery.values()
+        for line in screen["rows"]
+        for _, text, *_ in line
+        for ch in text
+    }
+    borders = {
+        style: [native.scroll(n, style) for n in range(4, 79)]
+        for style in native.STYLES
+    }
+    names = {
+        name for lengths in borders.values() for pieces in lengths for name in pieces
+    }
+    names.update(
+        f"{stem}{row}" for stem in ("rose", "candy", "circuit") for row in range(5)
+    )
+    names.update(f"dragon{row}" for row in range(12))
+    names.update(f"rule{size}" for size in (1, 2, 4, 8, 16, 32))
+    names.update(f"wavePair{i:02}" for i in range(100))
+    names.add("pause")
+    names.update(
+        (
+            "STARFALL",
+            "LOOM",
+            "heart",
+            "aim",
+            "bolt",
+            "missile",
+            "spark",
+            "step",
+            "empty",
+            "crystal",
+        )
+    )
+    names.update(
+        k
+        for k, (cp, _) in native.GRID.items()
+        if cp in used or (cp >= 0xE400 and not k.endswith("Box"))
+    )
+    # No column counts are exported. The browser must measure each outline.
+    points = {name: native.GRID[name][0] for name in sorted(names)}
+    shrink(
+        "font/OrnamentGrid-Regular.ttf",
+        "grid.ttf",
+        [v for v in points.values() if v < 0xE400],
+    )
+    shrink("Resources/SimpleIcons-Fit.otf", "fit.otf", [0xEA76, 0xEA7A])
+    points.update(AMD=0xEA76, AMG=0xEA7A)
+    points.update({name: 0xE100 + i for i, name in enumerate(DIVIDERS)})
+    points.update({f"frame{i}": 0xE110 + i for i in range(9)})
+    points.update(centerAMD=0xE120, centerAMG=0xE121, fillAMD=0xE122, fillAMG=0xE123)
+    rows = [
+        [
+            [native.carrier_row(i, engine, flash) for i in range(12)]
+            for engine in range(3)
+        ]
+        for flash in (False, True)
+    ]
+    return {"points": points, "rows": rows, "borders": borders, "scenes": gallery}
+
+
+def main():
+    FONT.mkdir(parents=True, exist_ok=True)
+    data = manifest()
+    subprocess.run(
+        [
+            "cargo",
+            "build",
+            "--release",
+            "--locked",
+            "--target",
+            "wasm32-unknown-unknown",
+        ],
+        cwd=WEB,
+        check=True,
+    )
+    wasm = (
+        WEB / "target/wasm32-unknown-unknown/release/terminal_font_aware_cell_widths.wasm"
+    ).read_bytes()
+    OUT.mkdir(exist_ok=True)
+    (OUT / "terminal-font-aware-cell-widths.wasm").write_bytes(wasm)
+    (OUT / "demo.json").write_text(json.dumps(data, separators=(",", ":")))
+    notices = [
+        ("WebAssembly Playground", ROOT / "LICENSE"),
+        ("ttf-parser (MIT)", WEB / "ttf-parser-LICENSE.txt"),
+        ("Ornament Mono, Ornament Grid and Starfall Mono", ROOT / "font/OFL.txt"),
+        ("Sideband (CC0 1.0)", WEB / "site/music/NOTICE.txt"),
+        ("Simple Icons Fit, Caps and Grid", ROOT / "Resources/SimpleIcons-LICENSE.md"),
+        ("Simple Icons disclaimer", ROOT / "Resources/DISCLAIMER.md"),
+    ]
+    (OUT / "notices.txt").write_text(
+        "\n\n".join(
+            f"{title}\n\n{path.read_text(encoding='utf-8').strip()}"
+            for title, path in notices
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    print(f"{len(wasm):,} bytes of WebAssembly in {OUT}")
+
+
+if __name__ == "__main__":
+    main()

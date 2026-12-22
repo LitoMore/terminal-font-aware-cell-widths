@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#080e15" />
+    <style>
+      /* Keep the first paint dark even before the Vite stylesheet arrives. */
+      :root {
+        color-scheme: dark;
+        background: #080e15;
+        color: #e5eef7;
+      }
+    </style>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="author" content="LitoMore" />
+    <title>Font-Aware Cell Widths for Terminals · WebAssembly Playground</title>
+    <meta
+      name="description"
+      content="A proposal for font-aware cell widths in terminals, with a Kitty prototype and interactive demos of glyph measurement and width queries."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111821'/%3E%3Cpath d='M6 9l7 7-7 7m10-1h10' stroke='%235aecd7' stroke-width='3' fill='none'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+      <defs>
+        <symbol id="copy-icon" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="2" />
+          <path d="M15 5V3H3v12h2" />
+        </symbol>
+        <symbol id="map-icon" viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="M2 12h20M8 4v8m7 0v8" />
+        </symbol>
+        <symbol id="play-icon" viewBox="0 0 24 24">
+          <path d="M6 4v16l14-8z" fill="currentColor" />
+        </symbol>
+        <symbol id="scene-icon" viewBox="0 0 24 24">
+          <path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5" />
+          <path d="m7 12 5-5 5 5-5 5z" />
+        </symbol>
+        <symbol id="builder-icon" viewBox="0 0 24 24">
+          <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+          <circle cx="9" cy="7" r="2" />
+          <circle cx="15" cy="17" r="2" />
+        </symbol>
+        <symbol id="alignment-icon" viewBox="0 0 24 24">
+          <path d="M3 12h4m4 0h3m4 0h3" />
+          <rect x="6" y="4" width="5" height="16" rx="1" />
+          <rect x="14" y="7" width="4" height="10" rx="1" />
+        </symbol>
+        <symbol id="dividers-icon" viewBox="0 0 24 24">
+          <path d="M2 12h6m8 0h6M8 12l4-5 4 5-4 5zM5 6h2m10 12h2" />
+        </symbol>
+        <symbol id="help-icon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.6-2 2.8m0 3v.2" />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <div class="wrap header">
+        <a class="brand" href="#starfall"
+          ><svg viewBox="0 0 38 34" aria-hidden="true">
+            <rect width="38" height="34" rx="8" fill="#143132" stroke="none" />
+            <path
+              d="M8 10l7 7-7 7m11-1h11"
+              stroke="#65f3d5"
+              stroke-width="2.6"
+            /></svg
+          >Font-Aware Cell Widths for Terminals</a
+        >
+        <nav aria-label="Demo">
+          <a href="#starfall">Starfall</a>
+          <a href="#player">Player</a>
+          <a href="#agents">Agents</a>
+          <a href="#borders">Borders</a>
+          <a href="#specimens">Specimens</a>
+          <a href="#width">Width lab</a>
+          <a href="#query">Query</a>
+        </nav>
+        <div class="header-actions">
+          <button class="quiet" id="help" aria-label="How it works">
+            <svg aria-hidden="true"><use href="#help-icon" /></svg>
+            <span>How it works</span>
+          </button>
+          <a
+            class="repository"
+            href="https://github.com/LitoMore/terminal-font-aware-cell-widths"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="View source on GitHub"
+          >
+            <!-- GitHub mark from the bundled Simple Icons Fit font. -->
+            <svg aria-hidden="true" viewBox="0 0 1230 1230">
+              <path
+                transform="translate(0 1215) scale(1 -1)"
+                d="M615 1200Q490 1200 376 1152Q265 1105 180 1020Q95 935 48 824Q0 710 0 585Q0 451 55 331Q108 214 204 128Q299 42 421 1Q442 -3 453 8Q463 16 463 31L462 135Q414 125 375 130Q341 134 315 148Q294 160 278 178Q267 191 260 206L255 218Q245 242 232 262Q222 277 210 289Q201 298 193 304L186 308Q167 321 164 329Q160 337 168 341Q173 344 182 345H191Q229 342 261 312Q277 297 285 282Q321 220 382 215Q421 211 464 231Q468 259 479 281Q489 300 503 313Q423 322 370 346Q301 377 265 437Q223 506 223 617Q223 713 286 782Q276 805 274 837Q270 890 291 945L301 946Q315 947 332 943Q356 938 385 925Q420 909 461 882Q534 902 614 902Q695 902 768 882Q789 896 808 907Q827 918 843 925Q859 932 872 936Q885 941 896 943Q906 945 914 946Q921 946 927 946L934 945Q937 945 937 945Q958 890 954 837Q952 806 943 782Q1006 713 1006 617Q1006 506 964 437Q927 377 859 346Q805 322 725 313Q743 298 754 271Q767 240 767 200L766 31Q766 17 775 8Q787 -2 808 2Q931 42 1027 128Q1123 214 1176 331Q1230 451 1230 585Q1230 710 1182 824Q1135 935 1050 1020Q965 1105 855 1152Q740 1200 615 1200Z"
+              />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p class="simulation-note">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5m0-9v.3" />
+        </svg>
+        <span
+          >This interactive playground simulates the proposed width rules using
+          real font outlines. It does not run Kitty.</span
+        >
+      </p>
+      <div id="loading" role="status">
+        Loading WebAssembly and font outlines…
+      </div>
+      <div id="app" hidden>
+        <section id="starfall" hidden>
+          <div class="intro">
+            <div>
+              <h1>Starfall</h1>
+              <p>
+                See how 42 characters form a 64-column ship. Select one to
+                inspect its width.
+              </p>
+            </div>
+            <div
+              class="modes"
+              data-modes="starfall"
+              role="group"
+              aria-label="Starfall view"
+            >
+              <button id="inspect">
+                <svg aria-hidden="true"><use href="#map-icon" /></svg>Glyph map
+              </button>
+              <a href="#fleet">
+                <svg aria-hidden="true"><use href="#scene-icon" /></svg>Full
+                scene
+              </a>
+              <button id="play">
+                <svg aria-hidden="true"><use href="#play-icon" /></svg>Play game
+              </button>
+            </div>
+          </div>
+          <div class="layout" id="ship-layout">
+            <div class="terminal">
+              <div class="topline">
+                <span><i></i> SUN EATER</span
+                ><span id="caption">64 COL × 12 ROW</span>
+              </div>
+              <div id="mapview">
+                <canvas
+                  id="boss"
+                  width="1440"
+                  height="560"
+                  tabindex="0"
+                  aria-label="Ship glyph map. Select a rectangle or use arrow keys to inspect it."
+                ></canvas>
+                <div class="lower">
+                  <div class="rowcap">
+                    <span>ENGINE STATE</span><span><kbd>E</kbd> Cycle</span>
+                  </div>
+                  <div id="engines" class="three"></div>
+                </div>
+              </div>
+              <div id="playview" hidden>
+                <canvas
+                  id="game"
+                  tabindex="0"
+                  width="1512"
+                  height="792"
+                  aria-label="Starfall game. Move with A or D, fire with Space, pause with P."
+                ></canvas>
+                <div id="gamebuttons">
+                  <button data-key="-1" aria-label="Move left">←</button
+                  ><button data-key="1" aria-label="Move right">→</button
+                  ><button data-key="2" id="fire">Fire</button
+                  ><button data-key="3" id="pause">Pause</button
+                  ><button data-key="4">Reset</button>
+                </div>
+              </div>
+            </div>
+            <aside id="inspector">
+              <div class="kicker">
+                <span class="cross">⌖</span> Glyph inspector
+              </div>
+              <div class="inbody">
+                <div class="spread">
+                  <h2 id="part"></h2>
+                  <div class="rowstep">
+                    <button id="up" aria-label="Previous row">↑</button
+                    ><span id="rowtag" class="tag"></span
+                    ><button id="down" aria-label="Next row">↓</button>
+                  </div>
+                </div>
+                <canvas
+                  id="strip"
+                  width="720"
+                  height="208"
+                  aria-label="Selected glyph"
+                ></canvas>
+                <dl>
+                  <div>
+                    <dt>Code point</dt>
+                    <dd id="cp"></dd>
+                  </div>
+                  <div>
+                    <dt>Glyph width</dt>
+                    <dd id="span"></dd>
+                  </div>
+                  <div>
+                    <dt>Column range</dt>
+                    <dd id="position"></dd>
+                  </div>
+                </dl>
+                <button class="copy" id="copyglyph">
+                  <svg><use href="#copy-icon" /></svg>Copy character
+                </button>
+                <div class="breakdown">
+                  <div class="spread">
+                    <b id="rowlabel"></b><span id="rowcount"></span>
+                  </div>
+                  <div class="sequence" id="breaks"></div>
+                </div>
+              </div>
+            </aside>
+            <aside id="instructions" hidden>
+              <div class="kicker">Flight controls</div>
+              <div class="inbody">
+                <h2 id="objective">Sun Eater</h2>
+                <p id="mission">
+                  Hit the left engine twice to stop the ship. Land eight shots
+                  on the diamond core to win.
+                </p>
+                <dl>
+                  <div>
+                    <dt>Move</dt>
+                    <dd><kbd>A</kbd> <kbd>D</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Fire</dt>
+                    <dd><kbd>Space</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Pause</dt>
+                    <dd><kbd>P</kbd></dd>
+                  </div>
+                  <div>
+                    <dt>Reset</dt>
+                    <dd><kbd>R</kbd></dd>
+                  </div>
+                </dl>
+                <button class="copy" id="swap">Switch to Bone Wyrm</button>
+              </div>
+            </aside>
+          </div>
+          <p class="hint" id="hint"></p>
+        </section>
+        <section id="gallery" hidden>
+          <div class="intro">
+            <div>
+              <h1 id="scene-title"></h1>
+              <p id="scene-description"></p>
+            </div>
+            <div
+              class="modes"
+              data-modes="player"
+              role="group"
+              aria-label="Player mode"
+            >
+              <button id="music-map">
+                <svg aria-hidden="true"><use href="#map-icon" /></svg>Glyph map
+              </button>
+              <button id="listen">
+                <svg aria-hidden="true"><use href="#play-icon" /></svg>Play
+                music
+              </button>
+            </div>
+            <div
+              class="modes"
+              data-modes="specimens"
+              role="group"
+              aria-label="Specimen view"
+            >
+              <a href="#specimens">
+                <svg aria-hidden="true"><use href="#alignment-icon" /></svg
+                >Alignment
+              </a>
+              <a href="#dividers">
+                <svg aria-hidden="true"><use href="#dividers-icon" /></svg
+                >Dividers
+              </a>
+            </div>
+          </div>
+          <div class="layout" id="scene-layout">
+            <div class="terminal">
+              <div class="topline">
+                <span><i></i> <span id="scene-label"></span></span>
+                <div class="scene-tools">
+                  <button id="zoom">Zoom</button>
+                  <label class="outline-toggle">
+                    <input id="outlines" type="checkbox" checked />
+                    Outlines
+                  </label>
+                </div>
+              </div>
+              <div class="screen">
+                <canvas id="scene" tabindex="0" width="1848"></canvas>
+              </div>
+              <div class="lower" id="shortcuts">
+                <div class="rowcap">
+                  <span id="target-label"></span
+                  ><span id="scene-status" aria-live="polite"></span>
+                </div>
+                <div id="targets" class="three"></div>
+              </div>
+              <div class="lower" id="transport" hidden>
+                <audio id="audio" preload="metadata"></audio>
+                <div class="timeline">
+                  <span id="elapsed">0:00</span>
+                  <input
+                    id="seek"
+                    aria-label="Seek in seconds"
+                    type="range"
+                    min="0"
+                    step="0.1"
+                    value="0"
+                  />
+                  <span id="duration"></span>
+                </div>
+                <div class="three">
+                  <button id="previous">Previous</button>
+                  <button id="music-toggle">Play</button>
+                  <button id="next">Next</button>
+                </div>
+              </div>
+            </div>
+            <aside id="deck" hidden>
+              <div class="kicker">
+                <i></i> <span id="music-status" role="status"></span>
+              </div>
+              <div class="inbody">
+                <h2 id="song-name" aria-live="polite"></h2>
+                <p>Sideband · Original instrumentals</p>
+                <label for="volume">Volume</label>
+                <input
+                  id="volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value="0.55"
+                />
+                <div class="rowcap">TRACK LIST</div>
+                <div id="playlist"></div>
+                <p>
+                  All three tracks are synthesized for this demo and released
+                  under CC0.
+                </p>
+              </div>
+            </aside>
+          </div>
+          <p class="hint" id="scene-hint"></p>
+        </section>
+        <section id="query" hidden>
+          <div class="intro">
+            <div>
+              <h1>Glyph Width Query</h1>
+              <p>
+                Protocol simulation · The browser measures the fonts locally. It
+                sends no terminal queries.
+              </p>
+            </div>
+          </div>
+          <div class="terminal">
+            <div class="topline">
+              <span><i></i> TABLE ALIGNMENT</span><span>19-column field</span>
+            </div>
+            <div
+              class="query-scroll"
+              tabindex="0"
+              aria-label="Compare the table edges"
+            >
+              <div class="query-grid query-heading">
+                <span>GLYPH</span><span>Local wcwidth()</span
+                ><span>Queried width</span>
+              </div>
+              <div id="query-rows"></div>
+            </div>
+            <div class="lower">
+              <div class="spread">
+                <h2 id="query-title"></h2>
+                <div
+                  class="three"
+                  id="operations"
+                  role="group"
+                  aria-label="Edit operation"
+                >
+                  <button data-action="back">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M20 12H5m6-6-6 6 6 6M3 4v16" /></svg
+                    >Move back
+                  </button>
+                  <button data-action="delete">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M9 5h12v14H9l-7-7zM12 9l6 6m0-6-6 6" /></svg
+                    >Delete
+                  </button>
+                  <button data-action="redraw">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M4 11a8 8 0 1 1 2 7M4 4v7h7" /></svg
+                    >Redraw
+                  </button>
+                </div>
+              </div>
+              <div id="query-edit"></div>
+              <p id="query-result" aria-live="polite"></p>
+            </div>
+          </div>
+          <p class="hint">
+            Select a row to edit it. Both sides print the same glyph. The local
+            estimate assigns one cell to each private-use character. The query
+            returns its measured span.
+          </p>
+          <details id="query-batch">
+            <summary>Simulated XTGETTCAP batch</summary>
+            <p>
+              Decoded request and reply for the seven rows plus one 64-cell
+              Starfall hull glyph.
+            </p>
+            <pre></pre>
+          </details>
+        </section>
+        <section id="width" hidden>
+          <div class="intro">
+            <div>
+              <h1>Width lab</h1>
+              <p>
+                Change the cell width and watch the cursor snap to the end of
+                the glyph.
+              </p>
+            </div>
+          </div>
+          <div class="layout">
+            <div class="terminal">
+              <div class="topline">
+                <span><i></i> INK BOUNDS</span><span id="fontname"></span>
+              </div>
+              <div class="screen">
+                <canvas
+                  id="measure"
+                  width="1440"
+                  height="610"
+                  aria-label="Wordmark centered between two terminal characters"
+                ></canvas>
+              </div>
+              <div class="lower">
+                <div class="rowcap">
+                  <span>CHARACTER</span><span id="labcode"></span>
+                </div>
+                <div class="three" id="icons"></div>
+              </div>
+            </div>
+            <aside>
+              <div class="kicker">Cell geometry</div>
+              <div class="inbody">
+                <label class="spread" for="cell"
+                  >Cell width <output id="cellout"></output
+                ></label>
+                <input id="cell" type="range" min="10" max="32" value="22" />
+                <label class="spread" for="size"
+                  >Font size <output id="sizeout"></output
+                ></label>
+                <input id="size" type="range" min="20" max="60" value="36" />
+                <label class="spread" for="override"
+                  >OSC 66 width
+                  <select id="override">
+                    <option value="0">Auto</option>
+                    <option>2</option>
+                    <option>3</option>
+                    <option>7</option>
+                    <option>12</option>
+                  </select></label
+                >
+                <dl>
+                  <div>
+                    <dt>Ink width</dt>
+                    <dd id="raw"></dd>
+                  </div>
+                  <div>
+                    <dt>Allocated</dt>
+                    <dd id="assigned"></dd>
+                  </div>
+                  <div>
+                    <dt>Padding per side</dt>
+                    <dd id="pad"></dd>
+                  </div>
+                </dl>
+                <button id="resetlab" class="copy">Reset values</button>
+              </div>
+            </aside>
+          </div>
+          <p class="hint" id="formula"></p>
+        </section>
+        <section id="borders" hidden>
+          <div class="intro">
+            <div>
+              <h1>Borders</h1>
+              <p>
+                Resize a border on a fixed 84-column grid. Each box holds one
+                character.
+              </p>
+            </div>
+            <div
+              class="modes"
+              data-modes="borders"
+              role="group"
+              aria-label="Border view"
+            >
+              <a href="#borders">
+                <svg aria-hidden="true"><use href="#builder-icon" /></svg
+                >Builder
+              </a>
+              <a href="#loom">
+                <svg aria-hidden="true"><use href="#map-icon" /></svg>Glyph map
+              </a>
+            </div>
+          </div>
+          <div class="layout">
+            <div class="terminal">
+              <div class="topline">
+                <span><i></i> LOOM</span><span>ORNAMENT GRID</span>
+              </div>
+              <canvas
+                id="border"
+                width="1680"
+                height="760"
+                aria-label="Ornament Grid border and its character widths"
+              ></canvas>
+              <div class="lower">
+                <div class="rowcap">
+                  <span>BORDER STYLE</span><span><kbd>T</kbd> Next</span>
+                </div>
+                <div id="styles" class="three"></div>
+              </div>
+            </div>
+            <aside>
+              <div class="kicker">Border builder</div>
+              <div class="inbody">
+                <label class="spread" for="length"
+                  >Columns <output id="lengthout"></output></label
+                ><input id="length" type="range" min="4" max="78" value="65" />
+                <div id="presets"></div>
+                <dl>
+                  <div>
+                    <dt>Characters</dt>
+                    <dd id="count"></dd>
+                  </div>
+                  <div>
+                    <dt>Width</dt>
+                    <dd id="total"></dd>
+                  </div>
+                </dl>
+                <div id="sum"></div>
+                <button id="copyborder" class="copy">
+                  <svg><use href="#copy-icon" /></svg>Copy border
+                </button>
+              </div>
+            </aside>
+          </div>
+          <p class="hint">
+            Try 64, 65 and 66 columns. A complete engraving splits into two
+            pieces beyond 64 columns.
+          </p>
+        </section>
+        <footer>
+          <span
+            >Built by
+            <a
+              href="https://github.com/LitoMore"
+              rel="author noopener noreferrer"
+              target="_blank"
+              >LitoMore</a
+            ></span
+          >
+          <span
+            ><i></i> WebAssembly Playground ·
+            <button id="licenses">Notices</button></span
+          >
+        </footer>
+      </div>
+    </main>
+    <dialog id="guide">
+      <button id="close" aria-label="Close">×</button>
+      <h2>How it works</h2>
+      <p>
+        A terminal can measure selected glyphs and reserve whole cells for
+        them. Applications can query those widths before laying out text.
+        This playground simulates both parts of the proposal. The Kitty
+        prototype uses <code>auto_glyph_width</code> and an experimental
+        Glyph Width Query for this purpose.
+      </p>
+      <h3>One character, many columns</h3>
+      <p>
+        The ship has 12 rows. The engine spans six of them. Each hit swaps six
+        characters without changing the surrounding armor. Press <kbd>G</kbd> to
+        inspect the ship and <kbd>E</kbd> to preview damage.
+      </p>
+      <h3>Inspect a scene</h3>
+      <p>
+        Select a character or use the arrow keys. Outlines mark individual font
+        glyphs. The row strip lists the widths of visible characters from left
+        to right and skips spaces. Scroll the strip to see longer rows. The
+        agent console shows sample data. In Player, choose Play music to listen,
+        then Glyph map to pause and inspect the current frame.
+      </p>
+      <h3>Measuring the ink</h3>
+      <p>
+        Width lab divides the ink width by the cell width, rounds up and centers
+        the outline. An explicit OSC 66 width takes priority. The browser
+        simulates that setting. It does not run a shell or the kitty renderer.
+      </p>
+      <h3>Copying glyphs</h3>
+      <p>
+        The clipboard receives Unicode text. Private-use characters need the
+        matching font and terminal settings to look the same elsewhere.
+      </p>
+    </dialog>
+    <dialog id="credits">
+      <button aria-label="Close" id="dismiss">×</button>
+      <h2>Notices</h2>
+      <pre></pre>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

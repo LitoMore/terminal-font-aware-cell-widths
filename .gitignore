@@ -1,0 +1,11 @@
+build/
+# Reconstruct the separate upstream checkout from patches/.
+/kitty/
+.DS_Store
+.venv/
+.ruff_cache/
+__pycache__/
+
+web/target/
+web/node_modules/
+web/site/generated/

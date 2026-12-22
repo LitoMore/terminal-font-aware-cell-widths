@@ -1,0 +1,91 @@
+diff --git a/kitty/core_text.m b/kitty/core_text.m
+index b8cd2ae8c..4a8cca5b2 100644
+--- a/kitty/core_text.m
++++ b/kitty/core_text.m
+@@ -940,23 +940,43 @@
+     CGContextSetTextMatrix(render_ctx, CGAffineTransformIdentity);
+ }
+ 
++// COLR v0 provides scalable vector layers. Leave bitmap emoji on the normal path.
++static bool
++has_color_layers(PyObject *s, glyph_index glyph) {
++    hb_face_t *face = hb_font_get_face(harfbuzz_font_for_face(s));
++    return hb_ot_color_glyph_get_layers(face, glyph, 0, NULL, NULL) > 0;
++}
++
+ // Use the font's full design height for tiles. Scaling each glyph by its own
+ // ink height would erase intentional margins and break joins between rows.
+ double
+ cell_height_glyph_width(PyObject *s, glyph_index glyph, unsigned height) {
+     CTFontRef font = ((CTFace *)s)->ct_font;
+     const CGFloat design_height = CTFontGetAscent(font) + CTFontGetDescent(font);
+-    if (design_height <= 0 || (CTFontGetSymbolicTraits(font) & kCTFontColorGlyphsTrait)) return 0;
++    if (design_height <= 0 || ((CTFontGetSymbolicTraits(font) & kCTFontColorGlyphsTrait) && !has_color_layers(s, glyph))) return 0;
+     CGGlyph g = glyph;
+     const CGRect bounds = CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationHorizontal, &g, NULL, 1);
+     return bounds.size.width * height / design_height;
+ }
+ 
+ bool
+-render_aligned_glyph(PyObject *s, glyph_index glyph, pixel *canvas, unsigned width, unsigned height, bool fill_height) {
++render_aligned_glyph(PyObject *s, glyph_index glyph, pixel *canvas, unsigned width, unsigned height, bool fill_height, bool *colored) {
+     CTFontRef font = ((CTFace *)s)->ct_font;
+     const CGFloat ascent = CTFontGetAscent(font), descent = CTFontGetDescent(font);
+-    if (ascent + descent <= 0 || (CTFontGetSymbolicTraits(font) & kCTFontColorGlyphsTrait)) return false;
++    if (ascent + descent <= 0) return false;
++    if (has_color_layers(s, glyph)) {
++        CGGlyph g = glyph;
++        const CGRect bounds = CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationHorizontal, &g, NULL, 1);
++        if (CGRectIsEmpty(bounds)) return false;
++        const CGFloat scale = MIN(width / bounds.size.width, fill_height ? height / (ascent + descent) : 1.);
++        const CGFloat mid_y = fill_height ? (ascent - descent) / 2 : CGRectGetMidY(bounds);
++        RAII_CoreFoundation(CTFontRef, scaled, CTFontCreateCopyWithAttributes(font, CTFontGetSize(font) * scale, NULL, NULL));
++        if (!scaled) return false;
++        render_color_glyph(scaled, (uint8_t*)canvas, glyph, width, height, width * .5 - scale * CGRectGetMidX(bounds), height * .5 - scale * mid_y);
++        *colored = true;
++        return true;
++    }
++    if (CTFontGetSymbolicTraits(font) & kCTFontColorGlyphsTrait) return false;
+     RAII_CoreFoundation(CGPathRef, path, CTFontCreatePathForGlyph(font, glyph, NULL));
+     if (!path) return false;
+     const CGRect box = CGPathGetPathBoundingBox(path);
+diff --git a/kitty/fonts.c b/kitty/fonts.c
+index c4bdcecb8..6877bae1f 100644
+--- a/kitty/fonts.c
++++ b/kitty/fonts.c
+@@ -1955,7 +1955,7 @@ render_group(
+         ri.rendered_width = num_glyphs * scaled_metrics.cell_width;
+         // dump_sprite(canvas, scaled_metrics.cell_width * num_scaled_cells, scaled_metrics.cell_height);
+     } else if (rf.align.horizontal == CENTER_INK && rf.align.vertical != GLYPH_BASELINE && num_glyphs == 1 && !was_colored &&
+-               render_aligned_glyph(font->face, info[0].codepoint, canvas, canvas_width, scaled_metrics.cell_height, rf.align.vertical == GLYPH_FILL)) {
++               render_aligned_glyph(font->face, info[0].codepoint, canvas, canvas_width, scaled_metrics.cell_height, rf.align.vertical == GLYPH_FILL, &was_colored)) {
+         // The vertical policy is in the sprite key, separate from OSC 66 alignment.
+         ri.canvas_width = ri.rendered_width = canvas_width;
+     } else {
+diff --git a/kitty/fonts.h b/kitty/fonts.h
+index d5a63fffb..45997b59b 100644
+--- a/kitty/fonts.h
++++ b/kitty/fonts.h
+@@ -72,7 +72,7 @@ unsigned measured_glyph_width(id_type, char_type, CellAttrs, TextCache *);
+ unsigned int glyph_id_for_codepoint(const PyObject *, char_type);
+ int get_glyph_width(PyObject *, glyph_index);
+ double cell_height_glyph_width(PyObject *, glyph_index, unsigned cell_height);
+-bool render_aligned_glyph(PyObject *, glyph_index, pixel *, unsigned width, unsigned height, bool fill_height);
++bool render_aligned_glyph(PyObject *, glyph_index, pixel *, unsigned width, unsigned height, bool fill_height, bool *colored);
+ bool is_glyph_empty(PyObject *, glyph_index);
+ hb_font_t *harfbuzz_font_for_face(PyObject *);
+ bool set_size_for_face(PyObject *, unsigned int, bool, FONTS_DATA_HANDLE);
+diff --git a/kitty/freetype.c b/kitty/freetype.c
+index f843e121f..4d68912ff 100644
+--- a/kitty/freetype.c
++++ b/kitty/freetype.c
+@@ -669,7 +669,8 @@ cell_height_glyph_width(PyObject *s, glyph_index glyph, unsigned height) {
+ }
+ 
+ bool
+-render_aligned_glyph(PyObject *s, glyph_index glyph, pixel *canvas, unsigned width, unsigned height, bool fill_height) {
++render_aligned_glyph(PyObject *s, glyph_index glyph, pixel *canvas, unsigned width, unsigned height, bool fill_height, bool *colored) {
++    (void)colored;
+     FT_Face face = ((Face *)s)->face;
+     FT_BBox box;
+     if (!alignment_outline(face, glyph, fill_height, &box)) return false;

@@ -1,0 +1,236 @@
+diff --git a/kitty/fast_data_types.pyi b/kitty/fast_data_types.pyi
+index 72f80144a..11de0cae1 100644
+--- a/kitty/fast_data_types.pyi
++++ b/kitty/fast_data_types.pyi
+@@ -1321,6 +1321,7 @@ class Screen:
+     def visual_line(self, num: int) -> Line:
+         pass
+ 
++    def glyph_width(self, char: str, /) -> int | None: ...
+     def draw(self, text: str) -> None:
+         pass
+ 
+diff --git a/kitty/screen.c b/kitty/screen.c
+index 097c4d274..24209a7e5 100644
+--- a/kitty/screen.c
++++ b/kitty/screen.c
+@@ -3712,6 +3712,34 @@ draw_non_ascii_run(Screen *self, text_loop_state *s, const uint32_t *chars, size
+     return i;
+ }
+ 
++// A zero result delegates to ordinary Unicode cell handling. Keep the query
++// and the write path on the same font, style, eligibility and column limit.
++static inline unsigned
++auto_width_for_char(Screen *self, char_type ch, CharProps cp) {
++    if (UNLIKELY(num_auto_width_ranges) && wcwidth_std(cp) != 0 && !is_glyph_block_codepoint(ch) && in_auto_width_ranges(ch)) {
++        const unsigned width = measured_glyph_width(self->window_id, ch, self->cursor->style.attrs, self->text_cache);
++        return MIN(width, MIN(MAX_MEASURED_WIDTH, self->columns));
++    }
++    return 0;
++}
++
++static PyObject *
++glyph_width(Screen *self, PyObject *args) {
++    int scalar;
++    if (!PyArg_ParseTuple(args, "C", &scalar)) return NULL;
++    if (scalar < 0x20 || (scalar >= 0x7f && scalar <= 0x9f) || (scalar >= 0xd800 && scalar <= 0xdfff)) Py_RETURN_NONE;
++    const char_type ch = map_char(self, (char_type)scalar);
++    if (ch >= ' ' && ch < DEL) return PyLong_FromLong(1);
++    const CharProps cp = char_props_for(ch);
++    if (cp.is_invalid) Py_RETURN_NONE;
++    const unsigned measured = auto_width_for_char(self, ch, cp);
++    if (measured) return PyLong_FromUnsignedLong(measured);
++    // Isolated scalar on an empty row. There is no previous grapheme to extend.
++    const int w = wcwidth_std(cp);
++    const unsigned cells = w < 0 ? 1u : w ? (unsigned)w : cp.spacing_width;
++    return PyLong_FromUnsignedLong(cells > self->columns ? 0 : cells);
++}
++
+ static inline __attribute__((always_inline)) void
+ draw_text_loop_(Screen *self, const uint32_t *chars, size_t num_chars, text_loop_state *s, const bool implicit, const uint8_t record) {
+     init_text_loop_line(self, s);
+@@ -3817,19 +3845,16 @@ draw_text_loop_(Screen *self, const uint32_t *chars, size_t num_chars, text_loop
+                 else i += draw_combining_char_run(self, s, ch, cp, chars + i + 1, num_chars - i - 1);
+                 continue;
+             }
+-            if (UNLIKELY(num_auto_width_ranges) && wcwidth_std(cp) != 0 && !is_glyph_block_codepoint(ch) && in_auto_width_ranges(ch)) {
+-                unsigned width = measured_glyph_width(self->window_id, ch, self->cursor->style.attrs, self->text_cache);
+-                if (width) {
+-                    width = MIN(width, MIN(MAX_MEASURED_WIDTH, self->columns));
+-                    ListOfChars glyph = {.chars = &ch, .count = 1, .capacity = 1};
+-                    handle_fixed_width_multicell_command(self, measured_cell(width), &glyph, NULL);
+-                    reinit_text_loop_line(self, s);
+-                    s->prev.y = self->cursor->y;
+-                    s->prev.x = self->cursor->x - width;
+-                    s->prev.cc = s->cp + s->prev.x;
+-                    self->last_graphic_char = ch;
+-                    continue;
+-                }
++            const unsigned width = auto_width_for_char(self, ch, cp);
++            if (UNLIKELY(width)) {
++                ListOfChars glyph = {.chars = &ch, .count = 1, .capacity = 1};
++                handle_fixed_width_multicell_command(self, measured_cell(width), &glyph, NULL);
++                reinit_text_loop_line(self, s);
++                s->prev.y = self->cursor->y;
++                s->prev.x = self->cursor->x - width;
++                s->prev.cc = s->cp + s->prev.x;
++                self->last_graphic_char = ch;
++                continue;
+             }
+             char_width = wcwidth_std(cp);
+             if (UNLIKELY(char_width < 1)) {
+@@ -12042,6 +12067,7 @@ static PyMethodDef methods[] = {
+     METHODB(test_commit_write_buffer, METH_VARARGS),
+     METHODB(test_parse_written_data, METH_VARARGS),
+     METHODB(test_verify_styles, METH_NOARGS),
++    METHODB(glyph_width, METH_VARARGS),
+     METHODB(cell_style_idx, METH_VARARGS),
+     METHODB(style_table_info, METH_NOARGS),
+     METHODB(test_set_style_table_limit, METH_O),
+diff --git a/kitty/terminfo.py b/kitty/terminfo.py
+index 1f0e51b92..418c0e7bc 100644
+--- a/kitty/terminfo.py
++++ b/kitty/terminfo.py
+@@ -5,10 +5,13 @@
+ import re
+ from binascii import hexlify, unhexlify
+ from collections.abc import Generator
+-from typing import Literal, cast
++from typing import TYPE_CHECKING, Literal, cast
+ 
+ from kitty.options.types import Options
+ 
++if TYPE_CHECKING:
++    from .fast_data_types import Screen
++
+ 
+ def modify_key_bytes(keybytes: bytes, amt: int) -> bytes:
+     if amt == 0:
+@@ -529,7 +532,28 @@ def key_as_bytes(name: str) -> bytes:
+     return ans.encode('ascii')
+ 
+ 
+-def get_capabilities(query_string: str, opts: 'Options', window_id: int = 0, os_window_id: int = 0) -> Generator[str, None, None]:
++def query_glyph_width(name: str, screen: 'Screen') -> str | None:
++    if name == 'kitty-query-glyph_width':
++        return '1'
++    # The request id is echoed by XTGETTCAP itself. Only one bounded batch
++    # is allowed per DCS, even when several terminfo names are requested.
++    if len(name) > 482 or not re.fullmatch(r'kitty-query-glyph_width:1:[0-9a-f]{8}:[0-9a-f]{1,6}(?:,[0-9a-f]{1,6}){0,63}', name):
++        return None
++    widths = []
++    for field in name.rpartition(':')[2].split(','):
++        cp = int(field, 16)
++        if cp > 0x10ffff:
++            return None
++        width = screen.glyph_width(chr(cp))
++        if width is None:
++            return None
++        widths.append(str(width))
++    return ','.join(widths)
++
++
++def get_capabilities(
++    query_string: str, opts: 'Options', window_id: int = 0, os_window_id: int = 0, screen: 'Screen | None' = None
++) -> Generator[str, None, None]:
+     from .fast_data_types import ERROR_PREFIX
+ 
+     def result(encoded_query_name: str, x: str | Literal[True] | None = None) -> str:
+@@ -539,10 +563,14 @@ def result(encoded_query_name: str, x: str | Literal[True] | None = None) -> str
+             return f'1+r{encoded_query_name}'
+         return f'1+r{encoded_query_name}={hexlify(str(x).encode("utf-8")).decode("ascii")}'
+ 
++    queried_width = False
+     for encoded_query_name in query_string.split(';'):
+         name = qname = unhexlify(encoded_query_name).decode('utf-8')
+         if name in ('TN', 'name'):
+             yield result(encoded_query_name, names[0])
++        elif name == 'kitty-query-glyph_width' or name.startswith('kitty-query-glyph_width:'):
++            yield result(encoded_query_name, query_glyph_width(name, screen) if screen is not None and not queried_width else None)
++            queried_width = True
+         elif name.startswith('kitty-query-'):
+             from kittens.query_terminal.main import get_result
+ 
+diff --git a/kitty/window.py b/kitty/window.py
+index e95185c93..fe7b7a1bc 100644
+--- a/kitty/window.py
++++ b/kitty/window.py
+@@ -2409,7 +2409,7 @@ def set_color_table_color(self, code: int, bvalue: memoryview | None = None) ->
+             self.refresh()
+ 
+     def request_capabilities(self, q: str) -> None:
+-        for result in get_capabilities(q, get_options(), self.id, self.os_window_id):
++        for result in get_capabilities(q, get_options(), self.id, self.os_window_id, self.screen):
+             self.screen.send_escape_code_to_child(ESC_DCS, result)
+ 
+     def handle_remote_cmd(self, cmd: memoryview) -> None:
+diff --git a/kitty_tests/fonts.py b/kitty_tests/fonts.py
+index 4d87c509e..4d91b2302 100644
+--- a/kitty_tests/fonts.py
++++ b/kitty_tests/fonts.py
+@@ -633,6 +633,65 @@ def tearDown(self):
+ 
+ 
+ class Rendering(FontBaseTest):
++    def test_glyph_width_query(self):
++        from kitty.options.types import defaults
++        from kitty.terminfo import get_capabilities
++
++        from .base import Callbacks
++
++        class Receiver(Callbacks):
++            def request_capabilities(self, q):
++                for reply in get_capabilities(q, defaults, screen=s):
++                    self.write(reply.encode('ascii'))
++
++        def query(suffix=''):
++            name = ('kitty-query-glyph_width' + suffix).encode().hex()
++            receiver.wtcbuf = b''
++            parse_bytes(s, f'\x1bP+q{name}\x1b\\'.encode())
++            answer = receiver.wtcbuf.decode()
++            if answer == '0+r' + name:
++                return None
++            self.assertTrue(answer.startswith('1+r' + name + '='))
++            return bytes.fromhex(answer.partition('=')[2]).decode()
++
++        def snapshot():
++            return (
++                s.cursor.x, s.cursor.y, tuple(str(s.line(i)) for i in range(s.lines)),
++                tuple(str(s.historybuf.line(i)) for i in range(s.historybuf.count)),
++                tuple(s.current_selections()), s.text_for_selection(False, False),
++            )
++
++        narrow = {'cell_width': FontModification(ModificationType.cell_width, ModificationValue(10, ModificationUnit.percent))}
++        receiver = Receiver()
++        args = dict(main_face_path=self.path_for_font('DejaVuSansMono.ttf'), size=48, dpi=72, modify_font=narrow)
++        key = ':1:c0ffee00:'
++        with setup_for_testing(**args):
++            s = receiver.new_screen(3, 40, 10)
++            self.ae(query(), '1')
++            probe = 'kitty-query-glyph_width'.encode().hex()
++            self.ae(list(get_capabilities(f'{probe};{probe}', defaults, screen=s)), [f'1+r{probe}=31', f'0+r{probe}'])
++            self.ae(query(key + '41,4e2d,3a9,ea76,301'), '1,2,1,1,0')
++            for invalid in (':2:c0ffee00:41', ':1:bad:41', key, key + 'ff,', key + 'd800', key + '110000', key + '1b', key + '41,' * 64 + '41'):
++                self.assertIsNone(query(invalid))
++            self.ae(query(key + ','.join(['100001'] * 64)), ','.join(['1'] * 64))
++        with setup_for_testing(**args, auto_glyph_width={(0x3A9, 0x3A9): 1}):
++            s = receiver.new_screen(3, 40, 10)
++            parse_bytes(s, b'history\r\none\r\ntwo\r\nthree')
++            s.start_selection(0, 0, False, False)
++            s.update_selection(2, 0, True)
++            self.assertGreater(s.historybuf.count, 0)
++            before = snapshot()
++            result = query(key + '41,4e2d,3a9,3a9')
++            self.ae(before, snapshot())
++            s.draw('Ω')
++            n = s.cursor.x - before[0]
++            self.assertGreater(n, 7)
++            self.ae(result, f'1,2,{n},{n}')
++            s.resize(3, 4)
++            self.ae(query(key + '3a9'), '4')
++            s.resize(3, 1)
++            self.ae(query(key + '4e2d,3a9'), '0,1')
++
+     def test_glyph_vertical_alignment(self):
+         from kitty.config import parse_config
+         from kitty.options.utils import glyph_vertical_alignment

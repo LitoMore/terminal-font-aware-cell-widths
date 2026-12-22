@@ -1,0 +1,11 @@
+Sideband music
+
+Tidal Light, Night Crossing and Far From Shore
+Original instrumental compositions and synthesized recordings for Font-Aware Cell Widths for Terminals.
+The scores, instruments and renderer are in web/music.py. No external samples are used.
+
+The three compositions and their recordings are dedicated to the public domain
+under CC0 1.0 Universal, to the extent permitted by law.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+This dedication covers the music only. The fonts and software have separate terms.

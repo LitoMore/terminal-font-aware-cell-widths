@@ -1,0 +1,566 @@
+diff --git a/kitty/fast_data_types.pyi b/kitty/fast_data_types.pyi
+index aee933dd2..6d1eb53e9 100644
+--- a/kitty/fast_data_types.pyi
++++ b/kitty/fast_data_types.pyi
+@@ -1172,6 +1172,7 @@ def set_font_data(
+     symbol_maps: Tuple[Tuple[int, int, int], ...],
+     font_sz_in_pts: float,
+     narrow_symbols: Tuple[Tuple[int, int, int], ...],
++    auto_glyph_width: Tuple[Tuple[int, int, int], ...],
+ ) -> None:
+     pass
+ 
+diff --git a/kitty/fonts.c b/kitty/fonts.c
+index ee42d7e54..306de087e 100644
+--- a/kitty/fonts.c
++++ b/kitty/fonts.c
+@@ -40,6 +40,8 @@ typedef struct {
+     unsigned x, y, z, xnum, ynum, max_y;
+ } GPUSpriteTracker;
+ 
++// Internal alignment, separate from all OSC 66 values in the sprite cache.
++#define CENTER_INK (1u << HALIGN_BITS)
+ typedef struct RunFont {
+     unsigned scale, subscale_n, subscale_d, multicell_y;
+     union {
+@@ -55,7 +57,7 @@ typedef struct RunFont {
+ // Tags the sprite key of an RTL multi-cell group, whose canvas differs from the LTR one. The key has no spare byte, so
+ // the tag is ORed into the alignment byte, whose halign values only use the low bits
+ #define SPRITE_KEY_RTL 0x80
+-static_assert(HALIGN_BITS < 4, "SPRITE_KEY_RTL overlaps halign values");
++static_assert(HALIGN_BITS < 3, "SPRITE_KEY_RTL overlaps CENTER_INK");
+ 
+ static hb_buffer_t *harfbuzz_buffer = NULL;
+ static hb_feature_t hb_features[3] = {{0}};
+@@ -79,7 +81,8 @@ typedef struct {
+     size_t font_idx;
+ } SymbolMap;
+ 
+-static SymbolMap *symbol_maps = NULL, *narrow_symbols = NULL;
++static SymbolMap *symbol_maps = NULL, *narrow_symbols = NULL, *auto_width_ranges = NULL;
++size_t num_auto_width_ranges = 0;
+ static size_t num_symbol_maps = 0, num_narrow_symbols = 0;
+ 
+ typedef enum { SPACER_STRATEGY_UNKNOWN, SPACERS_BEFORE, SPACERS_AFTER, SPACERS_IOSEVKA } SpacerStrategy;
+@@ -1023,6 +1026,34 @@ font_for_cell(
+     END_ALLOW_CASE_RANGE
+ }
+ 
++bool
++in_auto_width_ranges(char_type ch) {
++    for (size_t i = 0; i < num_auto_width_ranges; i++) {
++        if (ch < auto_width_ranges[i].left) break;
++        if (ch <= auto_width_ranges[i].right) return true;
++    }
++    return false;
++}
++
++unsigned
++measured_glyph_width(id_type window_id, char_type ch, CellAttrs attrs, TextCache *tc) {
++    OSWindow *w = window_id ? os_window_for_kitty_window(window_id) : NULL;
++    FontGroup *fg = w ? (FontGroup *)w->fonts_data : NULL;
++    if (!fg && !window_id && python_send_to_gpu_impl && num_font_groups) fg = font_groups;
++    if (!fg || !fg->fcm.cell_width) return 0;
++    CPUCell c = {.ch_or_idx = ch};
++    GPUCell gpu = {.attrs = attrs};
++    RAII_ListOfChars(lc);
++    bool main, emoji;
++    const ssize_t idx = font_for_cell(fg, &c, &gpu, &main, &emoji, tc, &lc);
++    if (idx <= BOX_FONT) return 0;
++    Font *font = fg->fonts + idx;
++    const glyph_index glyph = glyph_id_for_codepoint(font->face, ch);
++    if (!glyph) return 0;
++    const int pixels = get_glyph_width(font->face, glyph);
++    return pixels > 0 ? ((unsigned)pixels + fg->fcm.cell_width - 1) / fg->fcm.cell_width : 0;
++}
++
+ // Gives a unique (arbitrary) id to a box glyph
+ static glyph_index
+ box_glyph_id(char_type ch) {
+@@ -1706,7 +1737,7 @@ load_hb_buffer(CPUCell *first_cpu_cell, index_type num_cells, const TextCache *t
+         ensure_space_for((&shape_buffer), codepoints, shape_buffer.codepoints[0], lc->count + num, capacity, 512, false);
+         ensure_space_for((&shape_buffer), cells_at, shape_buffer.cells_at[0], lc->count + num + 1, cells_at_capacity, 512, false);
+         memcpy(shape_buffer.codepoints + num, lc->chars, lc->count * sizeof(shape_buffer.codepoints[0]));
+-        const uint32_t width = first_cpu_cell->is_multicell ? first_cpu_cell->width * first_cpu_cell->scale : 1;
++        const uint32_t width = first_cpu_cell->is_multicell ? mcd_x_limit(first_cpu_cell) : 1;
+         for (size_t i = 0; i < lc->count; i++) {
+             shape_buffer.cells_at[num + i].ending_by = num_cells_done;
+             shape_buffer.cells_at[num + i].starting_before = i ? num_cells_done + width : num_cells_done;
+@@ -1745,6 +1776,35 @@ apply_horizontal_alignment(
+     unsigned num_cells,
+     unsigned num_glyphs,
+     bool was_colored) {
++    if (rf.align.horizontal == CENTER_INK) {
++        unsigned left = max_render_width, right = 0;
++        for (unsigned y = 0; y < canvas_height; y++) {
++            const pixel *row = canvas + y * max_render_width;
++            for (unsigned x = 0; x < left; x++) {
++                if (row[x] & 0xff) {
++                    left = x;
++                    break;
++                }
++            }
++            for (unsigned x = max_render_width; x > right; x--) {
++                if (row[x - 1] & 0xff) {
++                    right = x;
++                    break;
++                }
++            }
++        }
++        if (right <= left) return;
++        const unsigned width = right - left, start = (max_render_width - width) / 2;
++        if (start != left) {
++            for (unsigned y = 0; y < canvas_height; y++) {
++                pixel *row = canvas + y * max_render_width;
++                memmove(row + start, row + left, width * sizeof(pixel));
++                memset(row, 0, start * sizeof(pixel));
++                memset(row + start + width, 0, (max_render_width - start - width) * sizeof(pixel));
++            }
++        }
++        return;
++    }
+     int delta = 0;
+ #ifdef __APPLE__
+     if (num_cells == 2 && was_colored) center_glyph = true;
+@@ -2845,6 +2905,7 @@ char_intersects_cursor(index_type lnum, const RenderCursor *cursor) {
+ 
+ // The maximum width in cells of a multicell char that is rendered when split, see render_line()
+ #define MAX_SPLIT_CHAR_WIDTH 64u
++static_assert(MAX_MEASURED_WIDTH <= MAX_SPLIT_CHAR_WIDTH, "Split characters must fit the scratch line");
+ #define MAX_SPLIT_CHARS_PER_LINE 16u
+ 
+ static void
+@@ -2990,6 +3051,19 @@ render_line(
+             GPUCell *gpu_cell = gpu_cells + i;
+             const char_type first_ch = lc->chars[0];
+             cell_font.font_idx = font_for_cell(fg, cpu_cell, gpu_cell, &is_main_font, &is_emoji_presentation, line->text_cache, lc);
++            if (is_measured_cell(cpu_cell)) {
++                // Shape each measured glyph separately, even beside another
++                // glyph from the same font. Never borrow trailing spaces.
++                RENDER
++                cell_font.subscale_n = cell_font.subscale_d = 0;
++                cell_font.align.horizontal = CENTER_INK;
++                const unsigned width = mcd_x_limit(cpu_cell);
++                render_run(fg, cpu_cell, gpu_cell, width, cell_font, false, true, -1, disable_ligature_strategy, line->text_cache, dir);
++                run_font = basic_font;
++                first_cell_in_run = i + width;
++                i += width - 1;
++                continue;
++            }
+             CharProps cp = char_props_for(first_ch);
+             if (cell_font.font_idx != MISSING_FONT && ((!is_main_font && !is_emoji_presentation && cp.is_symbol) ||
+                                                        (cell_font.font_idx != BOX_FONT && (is_private_use(cp))) || is_non_emoji_dingbat(first_ch, cp))) {
+@@ -3095,6 +3169,9 @@ clear_symbol_maps(void) {
+         symbol_maps = NULL;
+         num_symbol_maps = 0;
+     }
++    free(auto_width_ranges);
++    auto_width_ranges = NULL;
++    num_auto_width_ranges = 0;
+     if (narrow_symbols) {
+         free(narrow_symbols);
+         narrow_symbols = NULL;
+@@ -3129,11 +3206,11 @@ set_symbol_maps(SymbolMap **maps, size_t *num, const PyObject *sm) {
+ 
+ static PyObject *
+ set_font_data(PyObject UNUSED *m, PyObject *args) {
+-    PyObject *sm, *ns;
++    PyObject *sm, *ns, *aw;
+     Py_CLEAR(descriptor_for_idx);
+     if (!PyArg_ParseTuple(
+             args,
+-            "OIIIIO!dO!",
++            "OIIIIO!dO!O!",
+             &descriptor_for_idx,
+             &descriptor_indices.bold,
+             &descriptor_indices.italic,
+@@ -3143,12 +3220,18 @@ set_font_data(PyObject UNUSED *m, PyObject *args) {
+             &sm,
+             &OPT(font_size),
+             &PyTuple_Type,
+-            &ns))
++            &ns,
++            &PyTuple_Type,
++            &aw))
+         return NULL;
+     Py_INCREF(descriptor_for_idx);
+     free_font_groups();
+     clear_symbol_maps();
+     set_symbol_maps(&symbol_maps, &num_symbol_maps, sm);
++    if (PyTuple_GET_SIZE(aw) && !set_symbol_maps(&auto_width_ranges, &num_auto_width_ranges, aw)) {
++        clear_symbol_maps();
++        return NULL;
++    }
+     set_symbol_maps(&narrow_symbols, &num_narrow_symbols, ns);
+     Py_RETURN_NONE;
+ }
+diff --git a/kitty/fonts.h b/kitty/fonts.h
+index 3fe18e308..e77b7be60 100644
+--- a/kitty/fonts.h
++++ b/kitty/fonts.h
+@@ -64,6 +64,10 @@ glyph_fill_factor(GlyphFill fill, float natural_width, unsigned num_cells) {
+ 
+ ParsedFontFeature *parse_font_feature(const char *spec);
+ 
++extern size_t num_auto_width_ranges;
++bool in_auto_width_ranges(char_type);
++unsigned measured_glyph_width(id_type, char_type, CellAttrs, TextCache *);
++
+ // API that font backends need to implement
+ unsigned int glyph_id_for_codepoint(const PyObject *, char_type);
+ int get_glyph_width(PyObject *, glyph_index);
+diff --git a/kitty/fonts/render.py b/kitty/fonts/render.py
+index de0268ab6..50702afe7 100644
+--- a/kitty/fonts/render.py
++++ b/kitty/fonts/render.py
+@@ -227,7 +227,8 @@ def set_font_family(opts: Options | None = None, override_font_size: float | Non
+             builtin_nerd_font_path = ''
+     start_font_files_selection(opts, families, threaded, builtin_nerd_font_path)
+     # The descriptors for the bold, italic and bold-italic faces are at indices 1, 2 and 3
+-    set_font_data(descriptor_for_idx, 1, 2, 3, len(families), sm, sz, ns)
++    aw = tuple((a, b, v) for (a, b), v in coalesce_symbol_maps(opts.auto_glyph_width).items())
++    set_font_data(descriptor_for_idx, 1, 2, 3, len(families), sm, sz, ns, aw)
+ 
+ 
+ if TYPE_CHECKING:
+@@ -253,16 +254,19 @@ def __init__(
+         main_face_descriptor: FontObject | None = None,
+         symbol_map_paths: dict[tuple[int, int], str] | None = None,
+         modify_font: dict[str, FontModification] | None = None,
++        auto_glyph_width: dict[tuple[int, int], int] | None = None,
+     ):
+         self.family, self.size, self.dpi = family, size, dpi
+         self.modify_font = modify_font or {}
+         self.main_face_path = main_face_path
+         self.main_face_descriptor = main_face_descriptor
++        self.auto_glyph_width = auto_glyph_width or {}
+         self.symbol_map_paths = symbol_map_paths or {}
+ 
+     def __enter__(self) -> tuple[dict[tuple[int, int, int], bytes], int, int]:
+         global descriptor_overrides
+         opts = defaults._replace(font_family=parse_font_spec(self.family), font_size=self.size, symbol_map=self.symbol_map_paths, modify_font=self.modify_font)
++        opts.auto_glyph_width = self.auto_glyph_width
+         set_options(opts)
+         sprites = {}
+ 
+diff --git a/kitty/line.c b/kitty/line.c
+index acf1be5cc..048e6a529 100644
+--- a/kitty/line.c
++++ b/kitty/line.c
+@@ -207,7 +207,9 @@ text_in_cell_ansi(ANSILineState *s, const Line *line, index_type x, bool skip_mu
+         }
+         const index_type below = c->scale > c->y + 1u ? c->scale - c->y - 1u : 0;
+         const index_type down = below ? rows_continuing_multicell_char(s, line, cols, 1, below) : 0;
+-        if (!c->y && down == below && multicell_char_columns_are_complete(line->cpu_cells, cols)) {
++        // Measured widths are local to this display. Export the original text.
++        if (is_measured_cell(c)) close_multicell(s);
++        else if (!c->y && down == below && multicell_char_columns_are_complete(line->cpu_cells, cols)) {
+             if (s->current_multicell_state) {
+                 if (!multicell_is_continuation_of_previous(s->current_multicell_state, c)) {
+                     close_multicell(s);
+@@ -1045,7 +1047,7 @@ width(Line *self, PyObject *val) {
+     const CPUCell *c = self->cpu_cells + x;
+     if (!cell_has_text(c)) return 0;
+     unsigned long ans = 1;
+-    if (c->is_multicell) ans = c->x || c->y ? 0 : c->width;
++    if (c->is_multicell) ans = c->x || c->y ? 0 : mcd_width(c);
+     return PyLong_FromUnsignedLong(ans);
+ }
+ 
+diff --git a/kitty/line.h b/kitty/line.h
+index bc6ec4faa..05f1f18d0 100644
+--- a/kitty/line.h
++++ b/kitty/line.h
+@@ -218,9 +218,31 @@ num_codepoints_in_cell(const CPUCell *c, const TextCache *tc) {
+     } else ans = c->ch_or_idx ? 1 : 0;
+     return ans;
+ }
++
++// Stored OSC 66 cells always have a resolved, positive width. Reserve zero
++// for measured, single-row cells. These have no fractional scaling, so the
++// two subscale fields can store their span without growing CPUCell.
++#define MAX_MEASURED_WIDTH (1u << (WIDTH_BITS + SCALE_BITS))
++static_assert(MAX_MEASURED_WIDTH < (1u << (2 * SUBSCALE_BITS)), "Measured widths must fit the subscale fields");
++
++static inline bool
++is_measured_cell(const CPUCell *c) {
++    return c->is_multicell && !c->width;
++}
++
++static inline CPUCell
++measured_cell(unsigned width) {
++    return (CPUCell){.is_multicell = true, .scale = 1, .subscale_n = width & ((1u << SUBSCALE_BITS) - 1), .subscale_d = width >> SUBSCALE_BITS};
++}
++
++static inline unsigned
++mcd_width(const CPUCell *c) {
++    return is_measured_cell(c) ? c->subscale_n + (c->subscale_d << SUBSCALE_BITS) : c->width;
++}
++
+ static inline unsigned
+ mcd_x_limit(const CPUCell *mcd) {
+-    return mcd->scale * mcd->width;
++    return mcd->scale * mcd_width(mcd);
+ }
+ 
+ static inline void
+diff --git a/kitty/options/definition.py b/kitty/options/definition.py
+index a4f5f9011..b6e019602 100644
+--- a/kitty/options/definition.py
++++ b/kitty/options/definition.py
+@@ -106,6 +106,28 @@
+ """,
+ )
+ 
++opt(
++    '+auto_glyph_width',
++    'U+EA76,U+E100-U+E10F',
++    option_type='auto_glyph_width',
++    add_to_default=False,
++    long_text="""
++Measure the ink width of the specified non-ASCII characters in the selected
++font. Round up to whole cells and center each glyph in those cells. Useful
++for wide icons and ornaments. Disabled by default. Use the range syntax of
++:opt:`symbol_map`. This option can be specified multiple times. For example::
++
++    symbol_map U+EA76 Simple Icons Fit
++    auto_glyph_width U+EA76
++
++Applies to ordinary text, up to 64 columns or the window width, whichever
++is smaller. Text sent via the text sizing protocol keeps its own sizing.
++Applications that calculate cursor positions from Unicode character widths
++can disagree with the resulting layout.
++""",
++)
++
++
+ opt(
+     '+narrow_symbols',
+     'U+E0A0-U+E0A3,U+E0C0-U+E0C7 1',
+diff --git a/kitty/options/parse.py b/kitty/options/parse.py
+index d5aaee8b4..d66a3c6b7 100644
+--- a/kitty/options/parse.py
++++ b/kitty/options/parse.py
+@@ -8,8 +8,8 @@
+     to_color, to_color_or_none, unit_float
+ )
+ from kitty.options.utils import (
+-    action_alias, active_tab_title_template, allow_hyperlinks, background_images, bell_on_tab,
+-    box_drawing_scale, clear_all_mouse_actions, clear_all_shortcuts, clipboard_control,
++    action_alias, active_tab_title_template, allow_hyperlinks, auto_glyph_width, background_images,
++    bell_on_tab, box_drawing_scale, clear_all_mouse_actions, clear_all_shortcuts, clipboard_control,
+     clone_source_strategies, config_or_absolute_path, confirm_close, copy_on_select,
+     cursor_blink_interval, cursor_text_color, cursor_trail_decay, cursor_trail_start_threshold,
+     custom_shaders, deprecated_adjust_line_height, deprecated_hide_window_decorations_aliases,
+@@ -73,6 +73,10 @@ def allow_remote_control(self, val: str, ans: dict[str, typing.Any]) -> None:
+ 
+     choices_for_allow_remote_control = frozenset(('password', 'socket-only', 'socket', 'no', 'n', 'false', 'yes', 'y', 'true'))
+ 
++    def auto_glyph_width(self, val: str, ans: dict[str, typing.Any]) -> None:
++        for k, v in auto_glyph_width(val):
++            ans["auto_glyph_width"][k] = v
++
+     def auto_reload_config(self, val: str, ans: dict[str, typing.Any]) -> None:
+         ans['auto_reload_config'] = float(val)
+ 
+@@ -1669,6 +1673,7 @@ def mouse_map(self, val: str, ans: dict[str, typing.Any]) -> None:
+ def create_result_dict() -> dict[str, typing.Any]:
+     return {
+         'action_alias': {},
++        'auto_glyph_width': {},
+         'detect_url_regex': {},
+         'env': {},
+         'exe_search_path': {},
+diff --git a/kitty/options/types.py b/kitty/options/types.py
+index a5dbd0789..24f26b277 100644
+--- a/kitty/options/types.py
++++ b/kitty/options/types.py
+@@ -57,6 +57,7 @@
+     'allow_cloning',
+     'allow_hyperlinks',
+     'allow_remote_control',
++    'auto_glyph_width',
+     'auto_reload_config',
+     'background',
+     'background_blur',
+@@ -751,6 +752,7 @@ class Options:
+     window_title_bar_min_windows: int = 0
+     window_title_template: str = '{fmt.fg.red}{bell_symbol}{activity_symbol}{fmt.fg.window}{progress_percent}{title}'
+     action_alias: dict[str, str] = {}
++    auto_glyph_width: dict[tuple[int, int], int] = {}
+     detect_url_regex: dict[str, str] = {}
+     env: dict[str, str] = {}
+     exe_search_path: dict[str, str] = {}
+@@ -882,6 +884,7 @@ def __setattr__(self, key: str, val: typing.Any) -> typing.Any:
+ defaults = Options()
+ 
+ defaults.action_alias = {}
++defaults.auto_glyph_width = {}
+ defaults.detect_url_regex = {}
+ defaults.env = {}
+ defaults.exe_search_path = {}
+diff --git a/kitty/options/utils.py b/kitty/options/utils.py
+index 82b5e04af..334df2133 100644
+--- a/kitty/options/utils.py
++++ b/kitty/options/utils.py
+@@ -1405,6 +1405,13 @@ def symbol_map(val: str) -> Iterable[tuple[tuple[int, int], str]]:
+     yield from symbol_map_parser(val)
+ 
+ 
++def auto_glyph_width(val: str) -> Iterable[tuple[tuple[int, int], int]]:
++    for span, extra in symbol_map_parser(val, min_size=1):
++        if extra or span[0] < 0x80:
++            raise ValueError('Expected a comma-separated list of non-ASCII Unicode ranges')
++        yield span, 1
++
++
+ def narrow_symbols(val: str) -> Iterable[tuple[tuple[int, int], int]]:
+     for x, y in symbol_map_parser(val, min_size=1):
+         yield x, int(y or 1)
+diff --git a/kitty/screen.c b/kitty/screen.c
+index 39fcd67a9..097c4d274 100644
+--- a/kitty/screen.c
++++ b/kitty/screen.c
+@@ -2754,6 +2754,9 @@ set_record_at_leading_mark(Screen *self, char_type ch, uint8_t record) {
+     bidi_buffer_stamped(self, self->linebuf);
+ }
+ 
++struct MulticellPart;
++static void handle_fixed_width_multicell_command(Screen *, CPUCell, ListOfChars *, const struct MulticellPart *);
++
+ // After a combining char was drawn, before is the text its cell held: the cell is the loop's previous cell now, which a widening
+ // can have moved to another row
+ static inline void
+@@ -3673,6 +3676,7 @@ draw_non_ascii_run(Screen *self, text_loop_state *s, const uint32_t *chars, size
+     for (; i < num_chars; i++) {
+         const char_type ch = chars[i];
+         if (ch < DEL || ch == IMAGE_PLACEHOLDER_CHAR || is_glyph_block_codepoint(ch)) break;
++        if (UNLIKELY(num_auto_width_ranges) && in_auto_width_ranges(ch)) break;
+         const CharDrawInfo info = char_draw_info_for(ch);
+         const index_type width = info.cells;
+         if (width == 0 || x + width > columns || cp[x].is_multicell) break;
+@@ -3813,6 +3817,20 @@ draw_text_loop_(Screen *self, const uint32_t *chars, size_t num_chars, text_loop
+                 else i += draw_combining_char_run(self, s, ch, cp, chars + i + 1, num_chars - i - 1);
+                 continue;
+             }
++            if (UNLIKELY(num_auto_width_ranges) && wcwidth_std(cp) != 0 && !is_glyph_block_codepoint(ch) && in_auto_width_ranges(ch)) {
++                unsigned width = measured_glyph_width(self->window_id, ch, self->cursor->style.attrs, self->text_cache);
++                if (width) {
++                    width = MIN(width, MIN(MAX_MEASURED_WIDTH, self->columns));
++                    ListOfChars glyph = {.chars = &ch, .count = 1, .capacity = 1};
++                    handle_fixed_width_multicell_command(self, measured_cell(width), &glyph, NULL);
++                    reinit_text_loop_line(self, s);
++                    s->prev.y = self->cursor->y;
++                    s->prev.x = self->cursor->x - width;
++                    s->prev.cc = s->cp + s->prev.x;
++                    self->last_graphic_char = ch;
++                    continue;
++                }
++            }
+             char_width = wcwidth_std(cp);
+             if (UNLIKELY(char_width < 1)) {
+                 if (char_width == 0) {
+@@ -4030,7 +4048,7 @@ static void
+ handle_fixed_width_multicell_command(Screen *self, CPUCell mcd, ListOfChars *lc, const MulticellPart *part) {
+     // Draw the cells of the multicell char mcd in part of its block, or all of
+     // them when part is NULL
+-    const MulticellPart whole = {.columns = mcd.width * mcd.scale, .rows = mcd.scale};
++    const MulticellPart whole = {.columns = mcd_x_limit(&mcd), .rows = mcd.scale};
+     // Parts are drawn exactly where requested, unlike complete chars, which
+     // are moved past the lower rows of multiline chars in their way
+     const bool is_part = part != NULL;
+@@ -10853,7 +10871,7 @@ current_char_width(Screen *self, PyObject *a UNUSED) {
+         const CPUCell *c = linebuf_cpu_cells_for_line(self->linebuf, self->cursor->y) + self->cursor->x;
+         if (c->is_multicell) {
+             if (c->x || c->y) ans = 0;
+-            else ans = c->width;
++            else ans = mcd_width(c);
+         }
+     }
+     return PyLong_FromUnsignedLong(ans);
+@@ -11701,11 +11719,11 @@ multicell_data_as_dict(CPUCell mcd) {
+         "scale",
+         (unsigned int)mcd.scale,
+         "width",
+-        (unsigned int)mcd.width,
++        mcd_width(&mcd),
+         "subscale_n",
+-        (unsigned int)mcd.subscale_n,
++        is_measured_cell(&mcd) ? 0u : (unsigned int)mcd.subscale_n,
+         "subscale_d",
+-        (unsigned int)mcd.subscale_d,
++        is_measured_cell(&mcd) ? 0u : (unsigned int)mcd.subscale_d,
+         "natural_width",
+         mcd.natural_width ? Py_True : Py_False,
+         "vertical_align",
+diff --git a/kitty/shaped-run-cache.c b/kitty/shaped-run-cache.c
+index ae12c7e2f..4f555f65e 100644
+--- a/kitty/shaped-run-cache.c
++++ b/kitty/shaped-run-cache.c
+@@ -146,7 +146,7 @@ fill_key(
+         // key of the complete char, whose shaping covers more cells than the
+         // run has. render_line() does not put such chars in runs, but
+         // test_shape() can.
+-        if (cells->is_multicell) advance = (uint16_t)MIN((index_type)cells->width * cells->scale, num_cells);
++        if (cells->is_multicell) advance = (uint16_t)MIN(mcd_x_limit(cells), num_cells);
+         uint32_t hdr = ((uint32_t)advance << 16) | (uint32_t)lc.count;
+         memcpy(scratch->data + used, &hdr, sizeof(hdr));
+         used += sizeof(hdr);
+diff --git a/kitty_tests/fonts.py b/kitty_tests/fonts.py
+index b2f1e9b19..06c866d43 100644
+--- a/kitty_tests/fonts.py
++++ b/kitty_tests/fonts.py
+@@ -633,6 +633,53 @@ def tearDown(self):
+ 
+ 
+ class Rendering(FontBaseTest):
++    def test_auto_glyph_width(self):
++        from kitty.config import parse_config
++
++        # Use an existing test face and narrow the grid so the outline of
++        # Omega spans more cells than can be encoded by OSC 66.
++        opts = parse_config(['auto_glyph_width U+03A9,U+E000-U+E002', 'auto_glyph_width U+E100'])
++        ranges = opts['auto_glyph_width']
++        self.ae(set(ranges), {(0x3a9, 0x3a9), (0xe000, 0xe002), (0xe100, 0xe100)})
++        narrow = {'cell_width': FontModification(ModificationType.cell_width, ModificationValue(10, ModificationUnit.percent))}
++        ctx = partial(setup_for_testing, main_face_path=self.path_for_font('DejaVuSansMono.ttf'), size=48, dpi=72, modify_font=narrow)
++        with ctx(auto_glyph_width=ranges) as (sprites, cw, ch):
++            s = Screen(None, 3, 40)
++            s.draw('αΩB')
++            line = s.line(0)
++            width = line.width(1)
++            self.assertGreater(width, 7)
++            self.ae(line.width(0), 1)
++            self.ae(s.cursor.x, width + 2)
++            self.ae(str(line), 'αΩB')
++            test_render_line(line)
++            ink = set()
++            for i in range(width):
++                key = sprite_idx_to_pos(line.sprite_at(1 + i), setup_for_testing.xnum, setup_for_testing.ynum)
++                for j, pixel in enumerate(array.array('I', sprites[key])[:cw * ch]):
++                    if pixel & 255:
++                        ink.add(i * cw + j % cw)
++            self.assertLessEqual(abs(min(ink) - (width * cw - 1 - max(ink))), 1)
++            s.start_selection(3, 0)
++            s.update_selection(5, 0)
++            self.ae(sum(s.current_selections()), width)
++            for ansi in (False, True):
++                self.ae(''.join(s.text_for_selection(ansi, False)), 'Ω')
++            s.cursor_position(1, 40)
++            s.draw('Ω!')
++            self.ae((s.cursor.y, s.cursor.x), (1, width + 1))
++            self.ae(str(s.line(1)), 'Ω!')
++            draw_multicell(s, 'Ω', width=3)
++            self.ae(s.cursor.x, width + 4)
++            s.cursor_position(2, 4)
++            s.draw('x')
++            self.assertNotIn('Ω', str(s.line(1))[:4])
++
++        with ctx():
++            s = Screen(None, 1, 40)
++            s.draw('Ω')
++            self.ae(s.cursor.x, 1)
++
+     def test_hyperlink_collection_of_overlay_cells(self):
+         # The cells of the overlay, as last rendered, follow the renumbering of the
+         # hyperlinks and keep theirs alive

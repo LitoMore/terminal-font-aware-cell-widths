@@ -1,5 +1,10 @@
 # Font-Aware Cell Widths for Terminals
 
+> [!NOTE]
+> **Work on this proposal is on hold.** The original Kitty patches and demos remain available here for reference.
+>
+> You can already display a five-column Go logo in unmodified Kitty. In [Font-Provided Cell Widths](https://github.com/LitoMore/terminal-font-provided-cell-widths), the font suggests a width and the application requests it with OSC 66. [Try the new playground](https://litomore.github.io/terminal-font-provided-cell-widths/#code) or [read why the approach changed](https://github.com/LitoMore/terminal-font-provided-cell-widths/blob/main/docs/BACKGROUND.md).
+
 A proposal for terminals and applications to share character widths, with a working Kitty prototype and interactive demos.
 
 > Let the terminal measure glyphs and applications query their widths.
@@ -34,7 +39,9 @@ For example, print `A`, the Simple Icons Fit AMD wordmark (U+EA76), then `B`. In
 
 In the Kitty prototype, `auto_glyph_width` lets users opt in specific Unicode ranges. Kitty measures the visible ink, rounds up to whole cells and centers the glyph in a single multicell span. Cursor movement, wrapping and selection use that span. The setting defaults to off. Explicit OSC 66 widths take priority.
 
-Kitty is the first reference implementation and the target of a future RFC and pull request. Other implementers can start with the [portability checklist](docs/PROPOSAL.md#implementing-this-in-another-terminal). Review the [base patch](patches/terminal-font-aware-cell-widths.patch), the separate [query experiment](patches/04-glyph-width-query.patch) and the [open questions](docs/PROPOSAL.md#compatibility-and-review-questions). Nothing has been submitted upstream.
+I proposed this design in [kitty#11160](https://github.com/kovidgoyal/kitty/issues/11160). As [Kitty’s maintainer pointed out](https://github.com/kovidgoyal/kitty/issues/11160#issuecomment-7977884349), a program running over SSH may never see the terminal’s font. In the new demo, the application chooses the width before printing so it knows where the next character will appear.
+
+To explore the original design, see the [base patch](patches/terminal-font-aware-cell-widths.patch), the separate [query experiment](patches/04-glyph-width-query.patch), the [portability checklist](docs/PROPOSAL.md#implementing-this-in-another-terminal) and the [open questions](docs/PROPOSAL.md#compatibility-and-review-questions).
 
 ## Try the demo
 

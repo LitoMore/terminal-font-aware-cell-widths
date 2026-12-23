@@ -1,6 +1,8 @@
 # Font-Aware Cell Widths for Terminals
 
-**Draft proposal** · [Kitty reference implementation](#kitty-reference-implementation) · [Interactive simulation](https://litomore.github.io/terminal-font-aware-cell-widths/#width) · No upstream submission
+**Draft proposal · On hold** · [Kitty discussion](https://github.com/kovidgoyal/kitty/issues/11160) · [Kitty reference implementation](#kitty-reference-implementation) · [Interactive simulation](https://litomore.github.io/terminal-font-aware-cell-widths/#width)
+
+This document preserves the original design. For the approach that works in unmodified Kitty, see [Font-Provided Cell Widths](https://github.com/LitoMore/terminal-font-provided-cell-widths).
 
 How can a terminal and an application agree on the space a character occupies when its width depends on the display font?
 

@@ -1,6 +1,6 @@
 # Contributing to Font-Aware Cell Widths for Terminals
 
-The `terminal-font-aware-cell-widths` repository develops a [cross-terminal proposal](docs/PROPOSAL.md) and a reference implementation for a future Kitty pull request. Put shared behavior in the proposal and backend-specific details in the implementation notes. Keep the implementation reviewable independently of the [WebAssembly Playground](docs/WEB.md), demo fonts and sample applications.
+Work on the [original proposal](docs/PROPOSAL.md) is on hold. The instructions below let you reproduce the patched Kitty experiments. Development of the OSC 66 demo continues in [Font-Provided Cell Widths](https://github.com/LitoMore/terminal-font-provided-cell-widths).
 
 Use the [online playground](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to explore the width policy without a local build. For terminal behavior, test the Kitty fork. A fresh checkout of this repository needs the [fork setup](#inspect-or-reproduce-the-fork) before the first native build.
 

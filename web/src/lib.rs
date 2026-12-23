@@ -44,7 +44,10 @@ fn face(cp: u32) -> Option<Face<'static>> {
         0xe120..=0xe123 => include_bytes!("../../font/SimpleIconsGrid-Regular.ttf"),
         0xe200..=0xe3ff => include_bytes!("../../build/web-fonts/grid.ttf"),
         0xe400..=0xe49a => include_bytes!("../../font/StarfallMono-Regular.ttf"),
-        0xea76 | 0xea7a => include_bytes!("../../build/web-fonts/fit.otf"),
+        0xf017 | 0xf07c | 0xf113 | 0xf126 | 0xf252 => {
+            include_bytes!("../../build/web-fonts/prompt.ttf")
+        }
+        0xea76 | 0xea7a | 0xee86 | 0xf652 => include_bytes!("../../build/web-fonts/fit.otf"),
         _ => return None,
     };
     Face::parse(data, 0).ok()

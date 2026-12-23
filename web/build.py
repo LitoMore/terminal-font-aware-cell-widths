@@ -15,16 +15,20 @@ OUT = WEB / "site" / "generated"
 FONT = BUILD / "web-fonts"
 sys.path.insert(0, str(ROOT / "demo"))
 import gallery as native
-from scenes import DIVIDERS, scenes
+from scenes import DIVIDERS, prompts, scenes
 
 
 def shrink(source, name, points):
     font = TTFont(ROOT / source, recalcTimestamp=False)
     options = subset.Options()
-    options.name_IDs = ["*"]
+    # The prompt subset carries a complete OFL in its name table. Include
+    # that notice once in the playground notices instead of in the Wasm too.
+    options.name_IDs = [0, 1, 2, 4, 6, 14] if name == "prompt.ttf" else ["*"]
     sub = subset.Subsetter(options)
     sub.populate(unicodes=points)
     sub.subset(font)
+    if set(font.getBestCmap()) != set(points):
+        raise ValueError(f"Unexpected character set in {name}")
     font.save(FONT / name)
 
 
@@ -77,8 +81,18 @@ def manifest():
         "grid.ttf",
         [v for v in points.values() if v < 0xE400],
     )
-    shrink("Resources/SimpleIcons-Fit.otf", "fit.otf", [0xEA76, 0xEA7A])
-    points.update(AMD=0xEA76, AMG=0xEA7A)
+    symbols = {
+        "Folder": ord(native.FOLDER),
+        "GitHub": ord(native.GITHUB),
+        "Branch": ord(native.BRANCH),
+        "Hourglass": ord(native.TIMER),
+        "Clock": ord(native.CLOCK),
+    }
+    shrink("font/PromptSymbols-Regular.ttf", "prompt.ttf", list(symbols.values()))
+    points.update(symbols)
+    fit = {"Ubuntu": ord(native.UBUNTU), "Go": ord(native.GO), "AMD": 0xEA76, "AMG": 0xEA7A}
+    shrink("Resources/SimpleIcons-Fit.otf", "fit.otf", list(fit.values()))
+    points.update(fit)
     points.update({name: 0xE100 + i for i, name in enumerate(DIVIDERS)})
     points.update({f"frame{i}": 0xE110 + i for i in range(9)})
     points.update(centerAMD=0xE120, centerAMG=0xE121, fillAMD=0xE122, fillAMG=0xE123)
@@ -89,7 +103,13 @@ def manifest():
         ]
         for flash in (False, True)
     ]
-    return {"points": points, "rows": rows, "borders": borders, "scenes": gallery}
+    return {
+        "points": points,
+        "rows": rows,
+        "borders": borders,
+        "scenes": gallery,
+        "prompts": {"src": prompts(False), "api": prompts(True)},
+    }
 
 
 def main():
@@ -116,7 +136,13 @@ def main():
     notices = [
         ("WebAssembly Playground", ROOT / "LICENSE"),
         ("ttf-parser (MIT)", WEB / "ttf-parser-LICENSE.txt"),
-        ("Ornament Mono, Ornament Grid and Starfall Mono", ROOT / "font/OFL.txt"),
+        (
+            "Prompt Symbols (modified subset of Font Awesome 4.7.0)\n"
+            "Copyright Dave Gandy 2016. All rights reserved.\n"
+            "SIL Open Font License 1.1 as reproduced below.\n\n"
+            "Ornament Mono, Ornament Grid and Starfall Mono",
+            ROOT / "font/OFL.txt",
+        ),
         ("Sideband (CC0 1.0)", WEB / "site/music/NOTICE.txt"),
         ("Simple Icons Fit, Caps and Grid", ROOT / "Resources/SimpleIcons-LICENSE.md"),
         ("Simple Icons disclaimer", ROOT / "Resources/DISCLAIMER.md"),

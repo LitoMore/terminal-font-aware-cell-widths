@@ -24,6 +24,7 @@ SITE = (
     "font/OrnamentMono-Regular.ttf",
     "font/SimpleIconsCaps-Regular.ttf",
     "font/SimpleIconsGrid-Regular.ttf",
+    "font/PromptSymbols-Regular.ttf",
     "font/StarfallMono-Regular.ttf",
     "Resources/SimpleIcons-Fit.otf",
     "LICENSE",

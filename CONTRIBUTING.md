@@ -75,15 +75,15 @@ The macOS run completed 9,419 tests with three failures. Two Fira Code font-sele
 
 ## Glyph Width Query checks
 
-Run `make query-test` after building the fork. It runs the [pseudoterminal client tests](Tests/test_glyph_width.py), the in-tree query regression and a [live window test](Tests/query_window.py). The last step needs a graphical session. It opens two minimized windows in sequence with private control sockets. The first verifies eight advances, the OSC 66 override and the editing controls. The second sets a simulated multiplexer environment to verify local fallback. The test closes each instance even on failure. Use `python3 Tests/query_window.py --capture` to also regenerate [the screenshot](docs/query.png).
+Run `make query-test` after building the fork. It runs the [pseudoterminal client tests](Tests/test_glyph_width.py), the in-tree query regression and a [live window test](Tests/query_window.py). The last step needs a graphical session. It opens two minimized windows in sequence with private control sockets. The first verifies nine advances, the OSC 66 override and the editing controls. The second sets a simulated multiplexer environment to verify local fallback. The test closes each instance even on failure. Use `python3 Tests/query_window.py --capture` to also regenerate [the screenshot](docs/query.png).
 
 For a non-graphical run, use `python3 Tests/test_glyph_width.py` on a POSIX host and `(cd kitty && ./test.py glyph_width_query)` with the built fork. The latter checks the screen, selection, cursor and history around a real DCS request, including rejection and resize cases. The normal integration checks also compare queried and rendered spans when the extension is present.
 
 ## Gallery checks
 
-On macOS, `make kitty-test` checks the actual screen and sprite output for every Ornament Grid and Starfall Mono glyph, 75 border widths in all four styles, and 15 table widths at 72, 96 and 144 dpi. It checks monochrome glyph masks, engine and core hit boundaries, movement speeds and both outcomes of the game. For all three engine states, the screen tests compare incremental updates with a full redraw and verify that replacing the six engine glyphs leaves adjacent characters intact. These tests run without opening interactive windows.
+On macOS, `make kitty-test` checks the five page shortcuts, Tab wraparound, both sample projects and the placement of the right prompts. It also checks the actual screen and sprite output for every Ornament Grid and Starfall Mono glyph, 75 border widths in all four styles, and 15 table widths at 72, 96 and 144 dpi. It checks monochrome glyph masks, engine and core hit boundaries, movement speeds and both outcomes of the game. For all three engine states, the screen tests compare incremental updates with a full redraw and verify that replacing the six engine glyphs leaves adjacent characters intact. These tests run without opening interactive windows.
 
-Run `python3 demo/capture.py` after building to regenerate the [seven screenshots](docs/GALLERY.md) in a graphical macOS session. The script starts one minimized demo with a temporary local control socket, sends keys to verify each page, and shuts down its own instance even on failure. It writes to `docs/borders.png`, `docs/circuit.png`, `docs/agents.png`, `docs/game.png`, `docs/game-grid.png`, `docs/engine-offline.png` and `docs/player.png`. Manual gallery launches have no control socket enabled by the script.
+Run `python3 demo/capture.py` after building to regenerate the [eight screenshots](docs/GALLERY.md) in a graphical macOS session. The script starts one minimized demo with a temporary local control socket, sends keys to verify each page, and shuts down its own instance even on failure. It writes to `docs/powerlevel10k.png`, `docs/borders.png`, `docs/circuit.png`, `docs/agents.png`, `docs/game.png`, `docs/game-grid.png`, `docs/engine-offline.png` and `docs/player.png`. Manual gallery launches have no control socket enabled by the script.
 
 ## Inspect or reproduce the fork
 
@@ -118,6 +118,14 @@ uv run --locked --group fonts python font/build_grid.py
 ```
 
 Ornament Mono and Ornament Grid use original outlines. The Grid generator uses Shapely to combine and clip the drawings in `font/engraving.py` and `font/neon.py` before writing TrueType contours. The same build uses `font/starfall.py` to flatten the artwork into hatched TrueType outlines for Starfall Mono. The demo itself loads the generated fonts directly. Simple Icons Caps and Simple Icons Grid are unofficial subsets derived from the bundled [simple-icons-font 16.41.0](https://www.npmjs.com/package/simple-icons-font/v/16.41.0) Fit face. See the [license](Resources/SimpleIcons-LICENSE.md) and [disclaimer](Resources/DISCLAIMER.md). The generator checks the glyph names because another release can map these code points differently. The input font may produce a harmless warning about two extra bytes in its post table.
+
+The native gallery also includes [Prompt Symbols](font/PromptSymbols-Regular.ttf). To rebuild this five-icon subset, download the [Font Awesome 4.7.0 webfont](https://github.com/FortAwesome/Font-Awesome/tree/v4.7.0/fonts) and run the generator. It checks the input digest and scales the outlines uniformly to one em high.
+
+```sh
+mkdir -p build
+curl -fsSL https://raw.githubusercontent.com/FortAwesome/Font-Awesome/v4.7.0/fonts/fontawesome-webfont.ttf -o build/fontawesome-webfont.ttf
+uv run --locked python font/build_prompt.py
+```
 
 For the preserved AppKit application and its independent test suite, see [the libvterm notes](docs/libvterm.md).
 

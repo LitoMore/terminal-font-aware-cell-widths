@@ -1,4 +1,4 @@
-import { layoutScene, hitTest } from './scenes.js'
+import { layoutScene, hitTest, tintSpan, frameSpan } from './scenes.js'
 import { player } from './player.js'
 
 const $ = (id) => document.getElementById(id)
@@ -121,10 +121,8 @@ export function gallery({
           w = cols * cell
         c.fillStyle = bg
         c.fillRect(x, y, w, height)
-        if (part === active || part === hover) {
-          c.fillStyle = part === active ? '#37edcf40' : '#e0effa22'
-          c.fillRect(x, y, w, height)
-        }
+        if (part === active || part === hover)
+          tintSpan(c, x, y, w, height, part === active)
         if (!name) {
           c.fillStyle = fg
           c.textAlign = 'center'
@@ -155,26 +153,13 @@ export function gallery({
     }
     for (const p of [hover, active]) {
       if (!p) continue
-      if (p === active)
-        rect(
-          c,
-          p.start * cell + 1,
-          p.line * height + 1,
-          p.cols * cell - 2,
-          height - 2,
-          '#051a26',
-          null,
-          7,
-        )
-      rect(
+      frameSpan(
         c,
-        p.start * cell + 1,
-        p.line * height + 1,
-        p.cols * cell - 2,
-        height - 2,
-        p === active ? '#65efdb' : '#e3f6ff',
-        null,
-        4,
+        p.start * cell,
+        p.line * height,
+        p.cols * cell,
+        height,
+        p === active,
       )
     }
   }

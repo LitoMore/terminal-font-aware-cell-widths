@@ -23,6 +23,7 @@ class TestSelection(unittest.TestCase):
             "web/src/lib.rs": {"web", "publish"},
             "Resources/DISCLAIMER.md": {"web", "publish"},
             "demo/grid.json": {"kitty", "web", "publish"},
+            "font/PromptSymbols-Regular.ttf": {"kitty", "web", "publish"},
             "font/StarfallMono-Regular.ttf": {"kitty", "web", "publish"},
             "Resources/SimpleIcons-Fit.otf": {"kitty", "libvterm", "web", "publish"},
             ".github/workflows/tests.yml": {"query", "kitty", "libvterm", "web"},

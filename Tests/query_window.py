@@ -52,7 +52,7 @@ def main(fallback=False):
                 remote("send-text", "q")
                 proc.wait(timeout=5)
                 return
-            wait_for("1 batch / 8 glyphs")
+            wait_for("1 batch / 9 glyphs")
             remote("send-text", "rv")
             screen = wait_for("CPR verified")
             print(screen.rstrip())
@@ -66,6 +66,8 @@ def main(fallback=False):
                     assert "A\uea7aNEW" in result
                 elif keys == "4d":
                     assert "AEND" in result
+            remote("send-text", "8r")
+            assert "8  Go" in wait_for("A\uee86NEW")
             remote("send-text", "q")
             proc.wait(timeout=5)
         finally:

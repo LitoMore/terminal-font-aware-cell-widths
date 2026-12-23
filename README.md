@@ -4,21 +4,27 @@ A proposal for terminals and applications to share character widths, with a work
 
 > Let the terminal measure glyphs and applications query their widths.
 
-**[Try the WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#width)** · [Read the draft RFC](docs/PROPOSAL.md) · [Try the patched Kitty](#try-the-patched-kitty)
+**[Try the WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt)** · [Read the draft RFC](docs/PROPOSAL.md) · [Try the patched Kitty](#try-the-patched-kitty)
 
 ## Motivation
 
-While working on [Simple Icons Font](https://github.com/simple-icons/simple-icons-font), I ran into a problem with wide wordmarks like AMD and AMG. Shrinking them to fit two terminal cells made them hard to read.
+I wanted to use [Simple Icons Font](https://github.com/simple-icons/simple-icons-font) in shell prompts like Starship and Powerlevel10k. Wide icons looked tiny next to the text. The Go logo, for example, is nearly three times as wide as it is tall. Fitting it into two terminal cells meant shrinking it to less than half its original height.
 
-I created [Simple Icons Fit](https://github.com/simple-icons/simple-icons-font/pull/212) so wide icons could use the full height of the font and keep their proportions. The terminal emulators I tried still reserved at most two cells per icon. Sometimes I could see the entire wordmark, but selecting it highlighted only two cells.
+I made [Simple Icons Fit](https://github.com/simple-icons/simple-icons-font/pull/212) so each icon could use the full height of the font and keep its proportions. That's when I discovered that the terminal emulators I tried still reserved at most two cells per icon. Sometimes I could see the whole logo, but selecting it highlighted only two cells.
 
 **What if the terminal measured the glyph and gave it as many cells as it needed?**
+
+I patched Kitty to try it out. Both [sample prompts](docs/WEB.md#go-in-a-shell-prompt) use the same Go character from Simple Icons Fit (U+EE86) at the same font size.
+
+![Two sample prompts in the Kitty prototype. In both Starship and Powerlevel10k styles, the same Go logo grows from two cells to five and the version moves three cells to the right.](docs/prompt.png)
+
+In the first line of each pair, I forced the logo into two cells with OSC 66. In the second, Kitty measured it and reserved five. The version number and command moved three columns to the right. Selecting the logo now highlights all five cells, and copying it still gives me one character.
+
+The difference is even easier to see with wider wordmarks like AMD and AMG.
 
 ![Width lab comparison at the same font size. AMD and AMG shrink to fit two cells on the left. Automatic measurement gives AMD seven cells and AMG seventeen on the right.](docs/wordmarks.png)
 
 In [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width), select AMG and switch **OSC 66 width** from **2** to **Auto**. At the default settings, the same character goes from two cells to seventeen. Watch where the letter `B` lands.
-
-Then I started wondering what else I could draw if a single character could span an entire row. In [Loom](https://litomore.github.io/terminal-font-aware-cell-widths/#loom), I designed a 64-column ornamental border as one glyph. In [Starfall](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall), I split a spaceship into characters of different widths so the game could show damage to one engine without redrawing the hull.
 
 ## The proposal
 
@@ -34,6 +40,7 @@ Kitty is the first reference implementation and the target of a future RFC and p
 
 Open the playground in your browser on Windows, Linux or macOS. No installation or local build is required. The playground measures real font outlines and simulates the proposal. It does not run Kitty.
 
+- [Prompt](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) — Inspect six icons in Powerlevel10k’s Lean, Classic and Rainbow styles. Switch to `~/api` to see the Go logo, or select Starship to compare fixed and automatic widths.
 - [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) — Compare AMD and AMG, then set **OSC 66 width** to 3 to override the measured width.
 - [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) — Compare table alignment with local `wcwidth()` estimates and simulated query results.
 - [Starfall](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall) — Select an engine glyph and switch between **Online**, **Damaged** and **Offline**.
@@ -42,13 +49,13 @@ See the [playground guide](docs/WEB.md) for more demos and the [offline edition]
 
 ## Keep application layouts aligned
 
-If a line editor counts AMD as one cell and Kitty allocates seven, redrawing the next word can erase the logo. The experimental **Glyph Width Query** lets the application ask Kitty how many columns to reserve before it writes.
+If a line editor counts the Go logo as one cell and Kitty allocates five, the editor starts redrawing four cells too early. Writing inside the logo can erase it. The experimental **Glyph Width Query** lets the application ask Kitty how many columns to reserve before it writes.
 
 ![The left table drifts with local wcwidth estimates. The right table aligns using one batch of queried widths.](docs/query.png)
 
-[Try the comparison in your browser](https://litomore.github.io/terminal-font-aware-cell-widths/#query). Select AMD and choose **Redraw** to see where each method places the next character.
+[Try the comparison in your browser](https://litomore.github.io/terminal-font-aware-cell-widths/#query). Select Go and choose **Redraw** to see where each method places the next character.
 
-In Kitty, run `./demo.command --query` after [building the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). Select a glyph with **1–7**, then try **B** to move back, **D** to delete or **R** to redraw. **V** compares the reply with actual cursor advances in Kitty.
+In Kitty, run `./demo.command --query` after [building the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). Select Go with **8** or another glyph with **1–7**, then try **B** to move back, **D** to delete or **R** to redraw. **V** compares the reply with actual cursor advances in Kitty.
 
 The [Python client](demo/glyph_width.py) sends one batch for these four characters.
 
@@ -74,15 +81,17 @@ Run `./demo.command --game` and press **G** to open the map. Press **E** to prev
 
 ## Interactive gallery
 
-Run `./demo.command --gallery` after [setting up the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). The native gallery needs [1:2 cells](docs/GALLERY.md#geometry-and-portability). Press **1–4** to switch pages and **Q** to exit. On page **1**, press **T** to cycle through Candy, Circuit, Gothic and Modular. Use **+** and **−** to resize a border or table. On page **3**, press **B** to swap Sun Eater for the Bone Wyrm.
+Run `./demo.command --gallery` after [setting up the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). The gallery opens on Powerlevel10k. Press **T** to switch to a Go project. Use **Tab** to cycle through all five pages or jump directly with **1** for Powerlevel10k, **2** for borders, **3** for agents, **4** for Starfall and **5** for the player. Press **Q** to exit.
 
-| [1 · Candy Orbit](docs/borders.png) | [1 · Power Bus](docs/circuit.png) |
+| [Powerlevel10k](docs/powerlevel10k.png) | [Starfall](docs/game.png) |
 | --- | --- |
+| ![Lean, Classic and Rainbow prompts with automatic icon widths in Kitty](docs/powerlevel10k.png) | ![A fighter facing Sun Eater in Starfall](docs/game.png) |
+| [Candy Orbit](docs/borders.png) | [Power Bus](docs/circuit.png) |
 | ![Pink ribbons, heart charms and a winged heart](docs/borders.png) | ![Circuit board traces and a hexagonal power core](docs/circuit.png) |
-| [2 · Agent console](docs/agents.png) | [4 · Silent player](docs/player.png) |
+| [Agent console](docs/agents.png) | [Silent player](docs/player.png) |
 | ![Agent task table](docs/agents.png) | ![Player interface](docs/player.png) |
 
-See the [gallery guide](docs/GALLERY.md) for game controls and how a 65-column border fits into two characters.
+See the [gallery guide](docs/GALLERY.md) for controls, [cell geometry](docs/GALLERY.md#geometry-and-portability) and how the prompts use measured widths.
 
 ## Try the patched Kitty
 
@@ -189,6 +198,7 @@ The [MIT License](LICENSE) covers the original code and documentation, including
 | --- | --- |
 | Kitty prototype and all [Kitty patches](patches/) | [GPL-3.0-only](patches/kitty-LICENSE), following Kitty upstream |
 | Ornament Mono, Ornament Grid, Starfall Mono and Starfall Color, including their original glyph artwork | [SIL Open Font License 1.1](font/OFL.txt) |
+| [Prompt Symbols](font/PromptSymbols-Regular.ttf), a modified subset of [Font Awesome 4.7.0](https://fontawesome.com/v4/license/) by Dave Gandy | [SIL Open Font License 1.1](font/OFL.txt) · Copyright Dave Gandy 2016 |
 | Simple Icons Fit and the unofficial Caps and Grid subsets | [CC0 1.0](Resources/SimpleIcons-LICENSE.md). See the [brand and icon disclaimer](Resources/DISCLAIMER.md) for third-party rights. |
 | Sideband compositions and recordings | [CC0 1.0](web/site/music/NOTICE.txt) |
 | Bundled libraries | [libvterm](Vendor/libvterm/LICENSE) and [ttf-parser](web/ttf-parser-LICENSE.txt) retain their MIT notices. |

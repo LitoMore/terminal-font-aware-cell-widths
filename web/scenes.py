@@ -20,6 +20,20 @@ class Scene(native.Page):
         return {"bg": self.bg, "rows": self.rows, "height": self.cell_height}
 
 
+def prompts(go):
+    """Keep the icon rows as left and right runs so the browser can reflow them."""
+    rows = []
+
+    def line(y, left, right=(), fill=" ", margin=5):
+        if y in (5, 13, 21):
+            rows.append({"left": left, "right": right, "fill": fill, "margin": margin})
+        elif y in (6, 14, 22):
+            rows[-1]["cursor"] = [left, right]
+
+    native.powerlevel10k_lines(go, line)
+    return rows
+
+
 def specimens():
     p = Scene("10151b", 14, 49)
     colors = (native.MINT, native.BLUE, native.HONEY)

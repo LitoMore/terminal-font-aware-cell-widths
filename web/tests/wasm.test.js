@@ -1,4 +1,5 @@
 import { querySamples, editPlan } from '../site/query.js'
+import { promptLayout, promptMetrics } from '../site/prompt.js'
 import { playbackScreen, spectrumAt } from '../site/playback.js'
 import { layoutScene, hitTest } from '../site/scenes.js'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -39,6 +40,7 @@ test('Wasm measures the same filled spans as the native font generator', () => {
 })
 test('Simple Icons Fit, centering, explicit width and cap', () => {
   for (const [cp, n] of [
+    [0xee86, 5],
     [0xea76, 7],
     [0xea7a, 17],
   ]) {
@@ -51,6 +53,64 @@ test('Simple Icons Fit, centering, explicit width and cap', () => {
   assert.equal(w.columns(63, 10, 0), 7)
   assert.equal(w.columns(900, 10, 0), 64)
   assert.equal(w.outline(0x20), 0)
+})
+test('Go stays at five cells as the fixed prompt width changes', () => {
+  assert.equal(data.points.Go, 0xee86)
+  const go = { ink: glyph(data.points.Go), em: w.metric(6) }
+  for (const n of [1, 2, 3]) {
+    const { ink, auto, fixed } = promptMetrics(w, go, n)
+    assert.ok(ink > 4 * 22 && ink <= 5 * 22)
+    assert.equal(auto, 5)
+    assert.equal(fixed, n)
+  }
+})
+test('Powerlevel10k fits six selectable icons in each style and project', () => {
+  const widths = {
+    Ubuntu: 2,
+    Folder: 3,
+    GitHub: 2,
+    Branch: 2,
+    Hourglass: 2,
+    Go: 5,
+    Clock: 2,
+  }
+  for (const fixed of [0, 1, 2, 3]) {
+    const icons = new Map()
+    for (const [name, cols] of Object.entries(widths)) {
+      const cp = data.points[name]
+      const outline = { ink: glyph(cp), em: w.metric(6) }
+      const metrics = promptMetrics(w, outline, fixed)
+      assert.equal(metrics.auto, cols, name)
+      icons.set(String.fromCodePoint(cp), { name, ...metrics })
+    }
+    for (const project of ['src', 'api']) {
+      const samples = data.prompts[project]
+      assert.equal(samples.length, 3)
+      const missing = project === 'src' ? 'Go' : 'Hourglass'
+      const expected = Object.keys(widths).filter((name) => name !== missing)
+      for (const sample of samples) {
+        for (const columns of [84, 46]) {
+          const rows = promptLayout(sample, icons, columns)
+          assert.equal(rows.length, columns === 84 ? 2 : 3)
+          const found = []
+          for (const row of rows) {
+            let end = 0
+            for (const part of row) {
+              assert.ok(part.start >= end)
+              end = part.start + part.cols
+              assert.ok(end <= columns)
+              if (!part.icon) continue
+              found.push(part.icon.name)
+              assert.equal(part.cols, fixed || widths[part.icon.name])
+              for (let x = part.start; x < end; x++)
+                assert.equal(hitTest(row, x), part)
+            }
+          }
+          assert.deepEqual(found, expected)
+        }
+      }
+    }
+  }
 })
 test('same keyboard input and tick history as the Python game', () => {
   const py = `
@@ -135,6 +195,7 @@ test('The published notices include the code, fonts, music and icon terms', () =
   const file = readdirSync(assets).find((f) => /^notices-.*\.txt$/.test(f))
   assert.ok(file)
   const notices = readFileSync(new URL(file, assets), 'utf8')
+  assert.ok(notices.includes('Copyright Dave Gandy 2016'))
   for (const path of [
     '../../LICENSE',
     '../ttf-parser-LICENSE.txt',
@@ -306,11 +367,11 @@ test('Query simulates the native layout using measured widths for each edit', ()
   const rows = querySamples(get, w)
   assert.deepEqual(
     rows.map((r) => r.width),
-    [1, 2, 7, 17, 19, 11, 16],
+    [1, 2, 7, 17, 19, 11, 16, 5],
   )
   assert.deepEqual(
     rows.map((r) => r.local),
-    [1, 2, 1, 1, 1, 1, 1],
+    [1, 2, 1, 1, 1, 1, 1, 1],
   )
   for (const { width, local } of rows) {
     assert.equal(editPlan(width, width, 'back').caret, 0)

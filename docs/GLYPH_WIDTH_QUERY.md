@@ -20,7 +20,7 @@ After [building the fork with the query patch](../CONTRIBUTING.md#inspect-or-rep
 
 Both tables print the same characters. To reserve 19 columns the application appends `19 - width` spaces before a vertical bar. It gets the left width from libc and the right width from the terminal. AMD takes seven cells here. With a local estimate of one, the extra six spaces push the bar six columns too far right.
 
-Press **1–7** to select a row. Each edit starts from `A<glyph>END`. Try **3** for AMD.
+Press **1–8** to select a row. Each edit starts from `A<glyph>END`. Try **8** for the Go logo from the [prompt demo](WEB.md#go-in-a-shell-prompt) or **3** for the AMD example below.
 
 | Key | Operation | One-cell estimate | Seven-cell answer |
 | --- | --- | --- | --- |

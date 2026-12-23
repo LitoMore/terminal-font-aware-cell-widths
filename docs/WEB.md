@@ -2,7 +2,43 @@
 
 [Open the playground](https://litomore.github.io/terminal-font-aware-cell-widths/) in your browser. No installation or local build is required. The playground measures real font outlines and simulates the [proposal](PROPOSAL.md) without running Kitty.
 
-Start with [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to compare automatic measurement and explicit OSC 66 widths, then try [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) to see how applications use the result. For use without a network connection, [download the offline edition](#open-the-offline-playground).
+Start with [Prompt](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) to see how six icons fit into three Powerlevel10k styles. Use [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to compare automatic measurement and explicit OSC 66 widths, then try [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) to see how applications use the result. For use without a network connection, [download the offline edition](#open-the-offline-playground).
+
+## Go in a shell prompt
+
+[Prompt](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) opens on **Powerlevel10k** with **Auto** selected. Lean, Classic and Rainbow use the same six icons as the [native gallery](GALLERY.md). Select the folder in any style to see why it takes three cells. Try **1 cell** or **2 cells** to see how the icons shrink.
+
+Switch to **~/api · Go** to replace the elapsed time with the Go version. With **Auto**, the logo takes five cells. Select it and choose **Copy character** to copy U+EE86.
+
+Select **Starship** to keep the automatic result visible while changing the fixed width on the first line. At 36 px, the Go outline measures about 97 px across. Four 22 px cells are too narrow to show it at full size, so the second line reserves five.
+
+Both samples use the same custom Go character. The [Starship Nerd Font preset](https://starship.rs/presets/nerd-font) uses a different Go character. The wide outline comes from [Simple Icons Fit](../Resources/SimpleIcons-Fit.otf). A font with a pre-shrunk icon may have little ink for the terminal to measure.
+
+### Try it in Kitty
+
+After [building the fork](../CONTRIBUTING.md#inspect-or-reproduce-the-fork), run `./demo.command --powerlevel10k` for the three styles above. Press **T** to switch projects. For a fixed-width comparison, run `./demo.command --prompt`. This demo prints both Go prompts without installing either theme. It measures each span from cursor position reports. Try selecting just the logo, then press **Q** to close the window. The demo uses these settings for Go.
+
+```conf
+symbol_map U+EE86 Simple Icons Fit
+auto_glyph_width U+EE86
+glyph_vertical_alignment U+EE86 center
+```
+
+To try a prompt engine, run `./demo.command --original` and use a Go project directory in the demo shell. For [Starship](https://starship.rs/config/#go), save this as a temporary TOML file and run `STARSHIP_CONFIG=/path/to/demo.toml starship module golang` to print the module once.
+
+```toml
+[golang]
+symbol = "\uEE86 "
+style = "cyan"
+```
+
+For [Powerlevel10k](https://github.com/romkatv/powerlevel10k/blob/v1.21.0/config/p10k-rainbow.zsh), enable `go_version` in the prompt elements of a test configuration and set its icon in the same configuration.
+
+```zsh
+typeset -g POWERLEVEL9K_GO_VERSION_VISUAL_IDENTIFIER_EXPANSION=$'\uEE86'
+```
+
+These settings select the character. They leave the shell's width calculation unchanged. An editor that counts one cell can overwrite the logo on redraw or wrap at the wrong column. In [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query), select **Go** and **Redraw** to see the difference. In Kitty, run `./demo.command --query` and press **8**, then **R**.
 
 ## Inspect a character
 
@@ -44,7 +80,7 @@ Expand **Simulated XTGETTCAP batch** for the decoded request and result, includi
 
 ## Width lab
 
-In [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width), choose AMD, AMG or the laurel divider. Changing the cell width or font size updates the measured ink width, allocated columns and padding. The diagram uses fixed magnification. Scroll horizontally to see the end of a long sample. The yellow line marks the cursor after the wide character. With 22 px cells at 36 px, Simple Icons Fit U+EA76 takes seven columns. Set **OSC 66 width** to 3 to see how explicit sizing takes precedence.
+In [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width), choose Go, AMD, AMG or the laurel divider. Changing the cell width or font size updates the measured ink width, allocated columns and padding. The diagram uses fixed magnification. Scroll horizontally to see the end of a long sample. The yellow line marks the cursor after the wide character. With 22 px cells at 36 px, Simple Icons Fit U+EA76 takes seven columns. Set **OSC 66 width** to 3 to see how explicit sizing takes precedence.
 
 ## Borders
 
@@ -75,6 +111,8 @@ All demos share a canonical URL and one preview card. The [page metadata](../web
 ## What runs in the browser
 
 The [Rust module](../web/src/lib.rs) reads actual font outlines, rounds ink widths up to whole columns, calculates the centering inset and runs the game. The [browser code](../web/site/font.js) draws the outlines on Canvas. At build time the [scene exporter](../web/scenes.py) records Unicode text, colors and positions from the native gallery. The [browser layout](../web/site/scenes.js) measures custom glyphs independently and uses the same boundaries for drawing and selection. Ordinary labels use the browser's monospace font at one column per character.
+
+The [build script](../web/build.py) embeds five Prompt Symbols glyphs in WebAssembly and adds Ubuntu to the existing Simple Icons Fit subset, which already includes Go. The browser draws the slanted separators directly on Canvas.
 
 This is a simulation of the width policy. It does not launch Kitty, open a shell or parse escape sequences. The OSC 66 control models the explicit-width decision. Platform font hinting and terminal behavior still need to be tested in the native fork.
 

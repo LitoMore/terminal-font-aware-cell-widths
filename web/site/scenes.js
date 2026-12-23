@@ -59,6 +59,24 @@ export function hitTest(parts, col) {
   return parts?.find((p) => p.start <= col && col < p.start + p.cols)
 }
 
+// Tint the cells before painting the glyph. Draw the frame last so that
+// adjoining backgrounds can't cover its edges.
+export function tintSpan(c, x, y, w, h, active) {
+  c.fillStyle = active ? '#37edcf40' : '#e0effa22'
+  c.fillRect(x, y, w, h)
+}
+
+export function frameSpan(c, x, y, w, h, active, scale = 1) {
+  if (active) {
+    c.strokeStyle = '#051a26'
+    c.lineWidth = 7 * scale
+    c.strokeRect(x + 1, y + 1, w - 2, h - 2)
+  }
+  c.strokeStyle = active ? '#65efdb' : '#e3f6ff'
+  c.lineWidth = 4 * scale
+  c.strokeRect(x + 1, y + 1, w - 2, h - 2)
+}
+
 export function describe(part) {
   if (!part.name) return 'Text'
   const stem = part.name.replace(/\d.*/, '')

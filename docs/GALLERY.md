@@ -1,10 +1,20 @@
-# Ornament Grid gallery
+# Interactive gallery
 
-These demos illustrate [Font-Aware Cell Widths for Terminals](../README.md). The native gallery exercises the proposed `auto_glyph_width` setting with Ornament Grid and Starfall Mono. The [WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#starfall) lets reviewers inspect the same characters in a browser.
+Run `./demo.command --gallery` after [setting up the patched Kitty](../CONTRIBUTING.md#inspect-or-reproduce-the-fork). Press **1** through **5** to jump to a page, **Tab** to cycle through all five pages and **Q** to quit. Each screen uses Unicode text, color and cursor positioning. The screenshots below were captured in Kitty.
 
-Run `./demo.command --gallery` from the workspace root. Press **1** through **4** or **Tab** to switch pages, and **Q** to quit. Each page is a live terminal screen. The screenshots below were captured with Kitty. The gallery draws text using Unicode, SGR colors and cursor positioning. It sends no images or explicit OSC 66 widths.
+## 1 · Powerlevel10k
 
-## 1 · Loom
+![Lean, Classic and Rainbow prompts in the first page of the native gallery](powerlevel10k.png)
+
+Run `./demo.command --powerlevel10k` to open this page directly. The three styles follow the [Powerlevel10k README cover](https://raw.githubusercontent.com/romkatv/powerlevel10k-media/master/prompt-styles-high-contrast.png). The gallery draws sample prompts using the terminal's text font. You can try them without installing the theme or changing your shell configuration.
+
+Press **T** to switch from `~/src` to the sample Go project in `~/api`. Watch the version appear on the right in all three styles. The readout below the prompts switches from the folder to the Go logo. In the reference setup the folder occupies three cells and Go occupies five. Selecting either icon copies one character.
+
+On entry and resize, the gallery asks Kitty for all seven icon widths in one [Glyph Width Query](GLYPH_WIDTH_QUERY.md). It uses the reply to position the right prompt and fill the space between the two sides. If the query is unavailable, it uses the reference widths for 22 × 44 px cells at a 36 px font size. Results can differ on other grids.
+
+The folder, GitHub, branch, hourglass and clock come from [Prompt Symbols](../font/PromptSymbols-Regular.ttf), five Font Awesome outlines scaled to one em high. Ubuntu and Go use [Simple Icons Fit](../Resources/SimpleIcons-Fit.otf). For a fixed-width comparison, try [Prompt in the browser](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) or run `./demo.command --prompt`.
+
+## 2 · Loom
 
 ![Borders of 11, 23, 64, 65 and 66 columns and a diagram of the 65-column assembly](borders.png)
 
@@ -31,13 +41,13 @@ Each large ornament is a continuous drawing cut into five horizontal bands. Each
 
 Select the entire 65-column border and copy it. Candy yields U+E32A and U+E32D, Circuit yields U+E377 and U+E37A, and Gothic yields U+E2C8 and U+E2C9. Modular yields nine characters. Paste into a viewer using the same font and settings to preserve the appearance. The two approaches illustrate a trade-off between the number of glyphs in the font and the number of characters an application needs to emit.
 
-## 2 · Relay
+## 3 · Relay
 
 ![An agent task table with custom corners, junctions, icons, traces and a progress indicator](agents.png)
 
 Run `./demo.command --agents`. Use **↑** and **↓** to inspect a different agent. Use **−** and **+** to resize the table from 64 to 78 columns. The program distributes the extra space across columns, then assembles each horizontal rule between its junctions. Each activity chart occupies ten columns and copies as one character. The tasks and metrics are illustrative data.
 
-## 3 · Starfall
+## 4 · Starfall
 
 ![A fighter facing Sun Eater with a turbine on the left and a diamond-shaped reactor on the right](game.png)
 
@@ -71,7 +81,7 @@ When the ship stays in place, changing the engine writes six new characters into
 
 This earlier macOS experiment uses [Starfall Color](../font/StarfallColor-Regular.ttf). Its OpenType COLR v0 table specifies the layers and CPAL sets their colors. In the core, cell 42 of row 8 contains red, pale gold and white pixels. This earlier version uses a single character for each complete row. The default gallery uses Starfall Mono and leaves the color font unloaded.
 
-## 4 · Sideband
+## 5 · Sideband
 
 ![A silent player mockup with a sunset cover, a waveform and a track list](player.png)
 

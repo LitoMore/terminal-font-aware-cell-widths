@@ -10,7 +10,7 @@ GRID = json.loads(Path(__file__).with_name("grid.json").read_text())
 CHARS = {name: chr(cp) for name, (cp, n) in GRID.items()}
 WIDTHS = {chr(cp): n for cp, n in GRID.values()}
 W, H = 84, 27
-PAGES = ("borders", "agents", "game", "player")
+PAGES = ("powerlevel10k", "borders", "agents", "game", "player")
 INK = "eff5ff"
 MUTED = "94a1bc"
 MINT = "56f1c4"
@@ -76,20 +76,155 @@ class Page:
         self.put((W - width(text)) // 2, y, text, fg, bg)
 
     def footer(self, active, accent):
-        for i, (start, name) in enumerate(
-            zip((3, 19, 34, 47), ("Borders", "Agents", "Game", "Player"))
-        ):
+        for i, (start, name) in enumerate(zip((2, 22, 36, 49, 60), PAGES, strict=True)):
             self.put(
                 start,
                 26,
-                f" {i + 1}  {name} ",
-                self.bg if active == i else MUTED,
-                accent if active == i else self.bg,
+                f" {i + 1}  {name.capitalize()} ",
+                self.bg if active == name else MUTED,
+                accent if active == name else self.bg,
             )
-        self.put(71, 26, "Q   Exit", MUTED)
+        self.put(75, 26, "Q  Exit", MUTED)
 
     def result(self):
         return "".join(self.out) + "\033[0m"
+
+
+# Reference widths for a 22 px cell at 36 px. Kitty can report other spans.
+UBUNTU, FOLDER, GITHUB, BRANCH, TIMER, CLOCK, GO = (
+    "\uf652\uf07c\uf113\uf126\uf252\uf017\uee86"
+)
+PROMPT_FRAME = "777777"
+PROMPT_WIDTHS = {UBUNTU: 2, FOLDER: 3, GITHUB: 2, BRANCH: 2, TIMER: 2, CLOCK: 2, GO: 5}
+
+
+def powerlevel10k_lines(go, line):
+    """Share the text and colors of both prompt halves with the web exporter."""
+    white, frame, gray = "ffffff", PROMPT_FRAME, "303030"
+    path, branch = ("~/api", "main") if go else ("~/src", "master")
+    detail = f"{GO} v1.26.0" if go else f"took 5s {TIMER}"
+    repo = f"on {GITHUB} {BRANCH} {branch}"
+    cursor = (" ", white, white)
+    arrow = ("❯ ", "87d700")
+
+    blue, green, gold, teal = "00afff", "87d700", "afaf5f", "5fafaf"
+    directory = (path, blue, None, True)
+    line(3, [directory, (" " + branch + " ", green), arrow, cursor], [("5s", gold)])
+    line(
+        5,
+        [
+            (UBUNTU + " ", white),
+            (FOLDER + " ", blue),
+            directory,
+            (" on ", white),
+            (f"{GITHUB} {BRANCH} {branch}", green),
+        ],
+        ([(detail, teal)] if go else [("took ", white), (TIMER + " 5s", gold)])
+        + [(" at ", white), (CLOCK + " 16:23:42", teal)],
+    )
+    line(6, [arrow, cursor])
+
+    line(
+        11,
+        [
+            (" " + path + " ", blue, gray, True),
+            ("\ue0b1", MUTED, gray),
+            (" " + branch + " ", green, gray),
+            ("\ue0b0 ", gray),
+            cursor,
+        ],
+        [("\ue0b2", gray), (" 5s ", gold, gray)],
+    )
+    line(
+        13,
+        [
+            ("╭─", frame),
+            ("░▒▓", gray),
+            (" " + UBUNTU, white, gray),
+            ("╱", MUTED, gray),
+            (f"{FOLDER} {path} ", blue, gray),
+            ("╱ on ", MUTED, gray),
+            (f"{GITHUB} {BRANCH} {branch} ", green, gray),
+            ("▓▒░", gray),
+        ],
+        [
+            ("░▒▓", gray),
+            (" " + detail, teal if go else gold, gray),
+            ("╱ at ", MUTED, gray),
+            (f"16:23:42 {CLOCK} ", teal, gray),
+            ("▓▒░", gray),
+            ("─╮", frame),
+        ],
+        "·",
+        2,
+    )
+    line(14, [("╰─ ", frame), cursor], [("─╯", frame)], margin=2)
+
+    blue, green, gold, light, dark = "3465a4", "4e9a06", "c4a000", "d3d7cf", "202828"
+    line(
+        19,
+        [
+            (" " + path + " ", white, blue, True),
+            ("\ue0b0", blue, green),
+            (" " + branch + " ", dark, green),
+            ("\ue0b0 ", green),
+            cursor,
+        ],
+        [("\ue0b2", gold), (" 5s ", dark, gold)],
+    )
+    line(
+        21,
+        [
+            ("\ue0ba", light),
+            (f" {UBUNTU} ", dark, light),
+            ("\ue0bc", light, blue),
+            (f" {FOLDER} {path} ", white, blue),
+            ("\ue0bc", blue, green),
+            (" " + repo + " ", dark, green),
+            ("\ue0bc", green),
+        ],
+        [
+            ("\ue0ba", gold),
+            (" " + detail + " ", dark, gold),
+            ("\ue0ba", light, gold),
+            (f" at 16:23:42 {CLOCK} ", dark, light),
+            ("\ue0bc", light),
+            ("─╮", frame),
+        ],
+        "─",
+        3,
+    )
+    line(22, [arrow, cursor], [("─╯", frame)], margin=3)
+
+
+def powerlevel10k(p, go, widths):
+    """Lay out both sides of the three sample prompts in terminal columns."""
+
+    def line(y, left, right=(), fill=" ", margin=5):
+        def span(text):
+            return sum(widths.get(c, 1) for c in text)
+
+        def write(x, runs):
+            for text, *style in runs:
+                p.put(x, y, text, *style)
+                x += span(text)
+            return x
+
+        # As in a shell, omit the right prompt if the two sides would collide.
+        end = write(margin, left)
+        start = W - margin - sum(span(run[0]) for run in right)
+        if right and start > end:
+            if fill != " ":
+                p.put(end, y, fill * (start - end), PROMPT_FRAME)
+            write(start, right)
+
+    for y, name in ((1, "Lean"), (9, "Classic"), (17, "Rainbow")):
+        p.center(y, name + " Style", "ffffff")
+    powerlevel10k_lines(go, line)
+    p.put(3, 24, "[ T ] Switch project", MUTED)
+    label, icon = ("Go", GO) if go else ("Folder", FOLDER)
+    p.put(48, 24, f"{label}   U+{ord(icon):04X}   /   {widths[icon]} columns", MINT)
+    p.footer("powerlevel10k", MINT)
 
 
 STYLES = ("Candy", "Circuit", "Gothic", "Modular")
@@ -126,7 +261,7 @@ def loom(p, n, style):
     accent = shades[3]
     p.tile(3, 1, "LOOM", accent)
     p.put(15, 1, "Ornament Grid", INK)
-    p.put(62, 1, "01  /  Border lab", accent)
+    p.put(62, 1, "02  /  Border lab", accent)
     for i, shade in enumerate(shades):
         p.tile(10, 3 + i, f"{prefix}{i}", shade)
     p.center(8, f"{title}     /     64 columns wide     /     5 characters", MUTED)
@@ -160,7 +295,7 @@ def loom(p, n, style):
         + ("one character." if len(parts) == 1 else f"{len(parts)} characters."),
         MUTED,
     )
-    p.footer(0, accent)
+    p.footer("borders", accent)
 
 
 def table_stops(span):
@@ -264,7 +399,7 @@ def agents(p, focus, span):
     p.put(3, 21, rule(78, "wire"), dim)
     p.put(3, 23, "[ Up / Down ]  Inspect agent", BLUE)
     p.put(39, 23, f"[ - / + ]  Table width   {span} columns", MUTED)
-    p.footer(1, MINT)
+    p.footer("agents", MINT)
 
 
 ENGINE_STATES = ("ONLINE", "DAMAGED", "OFFLINE")
@@ -525,7 +660,7 @@ def game(p, g, previous=None):
         "[A/D] Move   [Space] Fire   [G] Map   [B] Boss   [P] Pause   [R] Reset",
         MUTED,
     )
-    p.footer(2, cyan)
+    p.footer("game", cyan)
 
 
 TRACKS = (
@@ -605,12 +740,14 @@ def player(p, track, pos, playing, *, tracks=TRACKS, waveform=None):
         "[ Up / Down ] Track     [ Left / Right ] Seek     [ Space ] Play / Pause",
         MUTED,
     )
-    p.footer(3, gold)
+    p.footer("player", gold)
 
 
 class Gallery:
     def __init__(self, page):
         self.page = PAGES.index(page) if page in PAGES else 0
+        self.go = False
+        self.prompt_widths = PROMPT_WIDTHS
         self.length = 65
         self.style = 0
         self.focus = 3
@@ -623,21 +760,30 @@ class Gallery:
         self.pos = 89
         self.playing = False
 
+    @property
+    def name(self):
+        return PAGES[self.page]
+
     def key(self, k):
-        if k in ("1", "2", "3", "4", "\t"):
-            self.page = (self.page + 1) % 4 if k == "\t" else int(k) - 1
-        elif self.page == 0:
+        if k == "\t":
+            self.page = (self.page + 1) % len(PAGES)
+        elif len(k) == 1 and "1" <= k <= str(len(PAGES)):
+            self.page = int(k) - 1
+        elif self.name == "powerlevel10k":
+            if k == "t":
+                self.go = not self.go
+        elif self.name == "borders":
             if k == "t":
                 self.style = (self.style + 1) % len(STYLES)
             if k in ("+", "=", "right"):
                 self.length = min(78, self.length + 1)
             if k in ("-", "left"):
                 self.length = max(4, self.length - 1)
-        elif self.page == 1 and k in ("-", "+", "=", "left", "right"):
+        elif self.name == "agents" and k in ("-", "+", "=", "left", "right"):
             self.span = min(78, max(64, self.span + (-1 if k in ("-", "left") else 1)))
-        elif self.page == 1 and k in ("up", "down", "j", "k"):
+        elif self.name == "agents" and k in ("up", "down", "j", "k"):
             self.focus = (self.focus + (1 if k in ("down", "j") else -1)) % 4
-        elif self.page == 2:
+        elif self.name == "game":
             if k == "g":
                 self.grid = not self.grid
                 self.preview_engine = self.game.engine
@@ -645,7 +791,7 @@ class Gallery:
                 self.preview_engine = (self.preview_engine + 1) % len(ENGINE_STATES)
             elif not self.grid:
                 self.game.key(k)
-        elif self.page == 3:
+        elif self.name == "player":
             if k == " ":
                 self.playing = not self.playing
             if k in ("up", "down", "j", "k"):
@@ -660,16 +806,16 @@ class Gallery:
                 )
 
     def period(self):
-        if self.page == 2 and not self.grid and self.game.phase == "run":
+        if self.name == "game" and not self.grid and self.game.phase == "run":
             return 0.105
-        if self.page == 3 and self.playing:
+        if self.name == "player" and self.playing:
             return 1
         return None
 
     def tick(self):
-        if self.page == 2 and not self.grid:
+        if self.name == "game" and not self.grid:
             self.game.tick()
-        if self.page == 3 and self.playing:
+        if self.name == "player" and self.playing:
             self.pos += 1
             if self.pos >= TRACKS[self.track][2]:
                 self.key("down")
@@ -679,12 +825,21 @@ class Gallery:
         if cols < W or rows < H:
             return f"\033[0m\033[2J\033[HEnlarge to {W} x {H} or press Q to quit."
         loom_bg = ("160e1e", "071521", "10121f", "10121f")[self.style]
-        p = Page(cols, rows, (loom_bg, "0a101a", "0b1220", "171322")[self.page])
-        if self.page == 0:
+        backgrounds = {
+            "powerlevel10k": "000000",
+            "borders": loom_bg,
+            "agents": "0a101a",
+            "game": "0b1220",
+            "player": "171322",
+        }
+        p = Page(cols, rows, backgrounds[self.name])
+        if self.name == "powerlevel10k":
+            powerlevel10k(p, self.go, self.prompt_widths)
+        elif self.name == "borders":
             loom(p, self.length, STYLES[self.style])
-        elif self.page == 1:
+        elif self.name == "agents":
             agents(p, self.focus, self.span)
-        elif self.page == 2:
+        elif self.name == "game":
             previous = None
             if incremental and (self.grid or self.game.boss_type == "carrier"):
                 # Motion and resize invalidate all piece positions. At a fixed
@@ -724,6 +879,10 @@ def main(view):
     import tty
     from time import monotonic
 
+    from glyph_width import Terminal
+
+    terminal = Terminal()
+    pending = b""
     app = Gallery(view)
     old = termios.tcgetattr(0)
     out = sys.stdout
@@ -736,6 +895,14 @@ def main(view):
         while True:
             new = os.get_terminal_size()
             if dirty or size != new:
+                if app.name == "powerlevel10k" and size != new:
+                    out.flush()
+                    spans = terminal.glyph_widths(PROMPT_WIDTHS)
+                    pending += terminal.take_input()
+                    if terminal.status == "query":
+                        app.prompt_widths = dict(zip(PROMPT_WIDTHS, spans))
+                    else:
+                        app.prompt_widths = PROMPT_WIDTHS
                 size = new
                 out.write(
                     "\033[?2026h" + app.draw(*size, incremental=True) + "\033[?2026l"
@@ -752,8 +919,8 @@ def main(view):
                 if deadline is None
                 else min(0.25, max(0.0, deadline - monotonic()))
             )
-            if select.select([0], [], [], timeout)[0]:
-                data = os.read(0, 128)
+            if pending or select.select([0], [], [], timeout)[0]:
+                data, pending = pending or os.read(0, 128), b""
                 if not data:
                     break
                 for k in keys(data):
@@ -763,6 +930,7 @@ def main(view):
                     app.key(k)
                     if previous != app.page:
                         deadline = None
+                        size = None
                     dirty = True
             if deadline is not None and monotonic() >= deadline:
                 app.tick()
@@ -775,4 +943,4 @@ def main(view):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "borders")
+    main(sys.argv[1] if len(sys.argv) > 1 else PAGES[0])

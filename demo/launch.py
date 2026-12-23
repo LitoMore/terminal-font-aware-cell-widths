@@ -7,12 +7,21 @@ from kitty.fast_data_types import add_font_file
 from kitty.main import main
 
 root = Path(__file__).resolve().parents[1]
-pages = ("--query", "--gallery", "--borders", "--agents", "--game", "--player")
+pages = (
+    "--query",
+    "--gallery",
+    "--powerlevel10k",
+    "--borders",
+    "--agents",
+    "--game",
+    "--player",
+)
 page = next((flag for flag in pages if flag in sys.argv), None)
 if page:
     sys.argv.remove(page)
     add_font_file(str(root / "font/OrnamentGrid-Regular.ttf"))
     add_font_file(str(root / "font/StarfallMono-Regular.ttf"))
+    add_font_file(str(root / "font/PromptSymbols-Regular.ttf"))
 
 for path in (
     root / "Resources/SimpleIcons-Fit.otf",
@@ -35,6 +44,18 @@ view = []
 if "--catalog" in sys.argv:
     sys.argv.remove("--catalog")
     view.append("--catalog")
+if "--prompt" in sys.argv:
+    sys.argv.remove("--prompt")
+    view.append("--prompt")
+    for option in (
+        "initial_window_width 60c",
+        "initial_window_height 13c",
+        "macos_quit_when_last_window_closed yes",
+        "color12 #87c4ff",
+        "color13 #c1aeff",
+        "color14 #64e8e1",
+    ):
+        sys.argv.extend(["-o", option])
 
 config = "gallery.conf" if page else "kitty.conf"
 script = "gallery.py" if page else "specimen.py"

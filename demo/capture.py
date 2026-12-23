@@ -1,11 +1,11 @@
-"""Capture the four gallery screens using an isolated, short-lived kitty instance."""
+"""Capture the five gallery screens using an isolated, short-lived kitty instance."""
 
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
-from gallery import CHARS
+from gallery import CHARS, PAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 KITTEN = ROOT / "kitty/kitty/launcher/kitten"
@@ -42,22 +42,27 @@ def capture():
             cwd=ROOT,
         )
         try:
-            wait_for("Border lab")
-            for index, (page, marker) in enumerate(
-                [
-                    ("borders", "65 columns"),
-                    ("agents", "Agent console"),
-                    ("game", "SPACE TO LAUNCH"),
-                    ("player", "SILENT PREVIEW"),
-                ],
-                1,
-            ):
+            wait_for("Rainbow Style")
+            markers = {
+                "powerlevel10k": "Lean Style",
+                "borders": "65 columns",
+                "agents": "Agent console",
+                "game": "SPACE TO LAUNCH",
+                "player": "SILENT PREVIEW",
+            }
+            for index, page in enumerate(PAGES, 1):
+                marker = markers[page]
                 remote("send-text", str(index))
                 wait_for(marker)
                 dest = ROOT / "docs" / (page + ".png")
                 remote("screenshot", str(dest))
                 print(f"Captured {dest.name}")
-                if index == 1:
+                if page == "powerlevel10k":
+                    remote("send-text", "t")
+                    wait_for("v1.26.0")
+                    remote("send-text", "t")
+                    wait_for("~/src")
+                elif page == "borders":
                     remote("send-text", "t")
                     wait_for("Circuit")
                     remote("screenshot", str(ROOT / "docs/circuit.png"))
@@ -68,12 +73,12 @@ def capture():
                     wait_for("66 columns")
                     remote("send-text", "t")
                     wait_for("Modular")
-                elif index == 2:
+                elif page == "agents":
                     remote("send-text", "k")
                     wait_for("All four checksums")
                     remote("send-text", "--", "-" * 13)
                     wait_for("65 columns")
-                elif index == 3:
+                elif page == "game":
                     remote("send-text", "g")
                     wait_for("GLYPH MAP")
                     remote("screenshot", str(ROOT / "docs/game-grid.png"))
@@ -99,6 +104,8 @@ def capture():
                 else:
                     remote("send-text", "j")
                     wait_for("SIDE A   /   02")
+            remote("send-text", "\t")
+            wait_for("Lean Style")
             remote("send-text", "q")
             proc.wait(timeout=5)
         finally:

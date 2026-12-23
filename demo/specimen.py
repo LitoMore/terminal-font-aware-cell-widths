@@ -68,6 +68,50 @@ def heading():
     )
 
 
+def prompts():
+    """Print sample prompts without handing the wide glyph to a line editor."""
+    emit("\033[2J\033[H\033[?25l")
+    go = "\uee86"
+    for title, prefix, suffix in (
+        (
+            "Starship style",
+            paint(blue, "~/api") + " on " + paint(violet, "main") + " via \033[96m",
+            " v1.26.0\033[0m " + paint(mint, "❯"),
+        ),
+        (
+            "Powerlevel10k style",
+            (
+                "\033[30;104m ~/api \033[94;105m\ue0b0\033[30m main "
+                "\033[95;106m\ue0b0\033[30m "
+            ),
+            " 1.26.0 \033[0;96m\ue0b0\033[0m",
+        ),
+    ):
+        emit(
+            "  "
+            + paint(white, title)
+            + "\033[49G"
+            + paint(muted, "GO WIDTH")
+            + "\r\n\r\n"
+        )
+        for fixed in (True, False):
+            emit("  " + prefix)
+            before = column()
+            emit(f"\033]66;w=2;{go}\a" if fixed else go)
+            width = column() - before
+            caption = ("Fixed" if fixed else "Auto ") + f"  {width:2d}"
+            emit(
+                suffix
+                + " go test"
+                + "\033[49G"
+                + paint(peach if fixed else mint, caption)
+            )
+            emit("\r\n\r\n")
+    emit("  " + paint(muted, "Simple Icons Fit   ·   U+EE86   ·   Q to close"))
+    while os.read(0, 1) not in (b"q", b"Q", b"\x03", b"\x1b", b""):
+        pass
+
+
 def catalog():
     heading()
     emit(
@@ -173,7 +217,10 @@ if __name__ == "__main__":
     attrs = termios.tcgetattr(0)
     try:
         tty.setraw(0)
-        if "--catalog" in sys.argv:
+        if "--prompt" in sys.argv:
+            prompts()
+            sys.exit(0)
+        elif "--catalog" in sys.argv:
             catalog()
         else:
             show()

@@ -17,7 +17,7 @@
     <title>Font-Aware Cell Widths for Terminals · WebAssembly Playground</title>
     <meta
       name="description"
-      content="See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text."
+      content="Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor."
     />
     <link rel="canonical" href="https://litomore.github.io/terminal-font-aware-cell-widths/" />
     <meta name="robots" content="max-image-preview:large" />
@@ -27,7 +27,7 @@
     <meta property="og:title" content="Font-Aware Cell Widths for Terminals · WebAssembly Playground" />
     <meta
       property="og:description"
-      content="See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text."
+      content="Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor."
     />
     <meta property="og:image" content="https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png" />
     <meta property="og:image:type" content="image/png" />
@@ -38,7 +38,7 @@
     <meta name="twitter:title" content="Font-Aware Cell Widths for Terminals · WebAssembly Playground" />
     <meta
       name="twitter:description"
-      content="See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text."
+      content="Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor."
     />
     <meta name="twitter:image" content="https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png" />
     <meta name="twitter:image:alt" content="A single wave glyph spans seven terminal cells between the letters A and B." />
@@ -49,7 +49,7 @@
         "name": "Font-Aware Cell Widths for Terminals · WebAssembly Playground",
         "url": "https://litomore.github.io/terminal-font-aware-cell-widths/",
         "image": "https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png",
-        "description": "See how one glyph can span 64 terminal cells. Measure real fonts, compare wcwidth() with Glyph Width Query, and inspect a spaceship made of text.",
+        "description": "Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor.",
         "applicationCategory": "DeveloperApplication",
         "browserRequirements": "Requires JavaScript and WebAssembly",
         "inLanguage": "en",
@@ -104,7 +104,7 @@
     </svg>
     <header>
       <div class="wrap header">
-        <a class="brand" href="#starfall"
+        <a class="brand" href="#prompt"
           ><svg viewBox="0 0 38 34" aria-hidden="true">
             <rect width="38" height="34" rx="8" fill="#143132" stroke="none" />
             <path
@@ -115,13 +115,14 @@
           >Font-Aware Cell Widths for Terminals</a
         >
         <nav aria-label="Demo">
+          <a href="#prompt">Prompt</a>
+          <a href="#width">Width lab</a>
+          <a href="#query">Query</a>
           <a href="#starfall">Starfall</a>
           <a href="#player">Player</a>
           <a href="#agents">Agents</a>
           <a href="#borders">Borders</a>
           <a href="#specimens">Specimens</a>
-          <a href="#width">Width lab</a>
-          <a href="#query">Query</a>
         </nav>
         <div class="header-actions">
           <button class="quiet" id="help" aria-label="How it works">
@@ -174,6 +175,86 @@
         Loading WebAssembly and font outlines…
       </div>
       <div id="app" hidden>
+        <section id="prompt" hidden>
+          <div class="intro">
+            <div>
+              <h1>Shell prompts</h1>
+              <p id="prompt-intro">Compare icon widths across three styles. Select an icon to inspect it.</p>
+            </div>
+            <div class="modes" role="group" aria-label="Prompt style">
+              <button id="p10k" aria-controls="p10k-view">Powerlevel10k</button>
+              <button id="starship" aria-controls="starship-view">Starship</button>
+            </div>
+          </div>
+          <div id="p10k-view" class="terminal">
+            <div class="prompt-tools">
+              <div>Project
+                <div class="modes" role="group" aria-label="Sample project">
+                  <button id="src">~/src</button>
+                  <button id="api">~/api · Go</button>
+                </div>
+              </div>
+              <div>Icon width
+                <div class="modes" id="icon-widths" role="group" aria-label="Icon width"></div>
+              </div>
+            </div>
+            <div id="prompt-styles">
+              <div class="style-label">Lean</div>
+              <canvas id="lean"></canvas>
+              <div class="style-label">Classic</div>
+              <canvas id="classic"></canvas>
+              <div class="style-label">Rainbow</div>
+              <canvas id="rainbow"></canvas>
+            </div>
+            <div class="lower">
+              <div id="prompt-icons" role="group" aria-label="Inspect an icon"></div>
+              <div class="prompt-info">
+                <output id="icon-info" aria-live="polite"></output>
+                <button class="copy" id="copy-icon-text">
+                  <svg aria-hidden="true"><use href="#copy-icon" /></svg>Copy character
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="layout" id="starship-view" hidden>
+            <div class="terminal">
+              <div class="topline">
+                <span><i></i> SAMPLE PROMPT</span><span>SIMPLE ICONS FIT</span>
+              </div>
+              <div class="prompt-row">
+                <div class="rowcap"><span>FIXED WIDTH</span><output id="fixed-span"></output></div>
+                <canvas id="fixed-line" width="1848" height="148"></canvas>
+              </div>
+              <div class="prompt-row">
+                <div class="rowcap"><span>AUTOMATIC WIDTH</span><output id="auto-span"></output></div>
+                <canvas id="auto-line" width="1848" height="148"></canvas>
+              </div>
+              <div class="lower">
+                <div class="rowcap">FIXED WIDTH FOR GO</div>
+                <div class="three" id="prompt-widths" role="group" aria-label="Fixed width for Go"></div>
+              </div>
+            </div>
+            <aside>
+              <div class="kicker">Measured glyph</div>
+              <div class="inbody">
+                <canvas id="go-grid" width="660" height="294" aria-label="Go across its measured cells"></canvas>
+                <dl>
+                  <div><dt>Character</dt><dd id="go-code"></dd></div>
+                  <div><dt>Ink width</dt><dd id="go-ink"></dd></div>
+                  <div><dt>Cell width</dt><dd>22 px</dd></div>
+                  <div><dt>Version moves</dt><dd id="go-shift" aria-live="polite"></dd></div>
+                </dl>
+                <button class="copy" id="copy-go">
+                  <svg aria-hidden="true"><use href="#copy-icon" /></svg>Copy character
+                </button>
+              </div>
+            </aside>
+          </div>
+          <p class="hint">
+            These sample prompts use custom icons. If a shell counts a wide icon as one cell,
+            redrawing the line can erase it. In <a href="#query">Query</a>, select Go and try Redraw.
+          </p>
+        </section>
         <section id="starfall" hidden>
           <div class="intro">
             <div>
@@ -484,7 +565,7 @@
           <details id="query-batch">
             <summary>Simulated XTGETTCAP batch</summary>
             <p>
-              Decoded request and reply for the seven rows plus one 64-cell
+              Decoded request and reply for the eight rows plus one 64-cell
               Starfall hull glyph.
             </p>
             <pre></pre>
@@ -661,7 +742,7 @@
       </p>
       <h3>One character, many columns</h3>
       <p>
-        The ship has 12 rows. The engine spans six of them. Each hit swaps six
+        In Prompt, the folder takes three columns. Switch to ~/api to see the Go logo occupy five. In Starfall, the ship has 12 rows. The engine spans six of them. Each hit swaps six
         characters without changing the surrounding armor. Press <kbd>G</kbd> to
         inspect the ship and <kbd>E</kbd> to preview damage.
       </p>

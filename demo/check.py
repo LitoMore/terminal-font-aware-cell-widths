@@ -173,6 +173,7 @@ if sys.platform.startswith("linux"):
         test.assertEqual(screen("A" + amd + "B").cursor.x, n + 2)
         test.assertEqual(screen("A\033]66;w=3;" + amd + "\aB").cursor.x, 5)
         test.assertGreater(check(sprites, cw, ch, 0xEA7A), 7)
+        check(sprites, cw, ch, 0xEE86)
         for cp in (0xE104, 0xE117):
             check(sprites, cw, ch, cp)
     print("Linux specimen checks passed")
@@ -185,6 +186,9 @@ with setup_for_testing("Menlo", 18, 144) as (sprites, _, _):
     # 6258 design units at 36 pixels per em gives 110.00390625 px.
     test.assertEqual(n, 6)
     test.assertEqual(check(sprites, cw, ch, 0xEA7A, True), 13)
+    test.assertEqual(check(sprites, cw, ch, 0xEE86), 5)
+    test.assertEqual(screen("via \033]66;w=2;\uee86\a v").cursor.x, 8)
+    test.assertEqual(screen("via \uee86 v").cursor.x, 11)
     for cp in range(0xE100, 0xE109):
         check(sprites, cw, ch, cp)
     test.assertEqual(screen("A\033]66;w=3;" + amd + "\aB").cursor.x, 5)
@@ -222,6 +226,8 @@ def check_gallery():
         CHARS,
         ENGINE_ROWS,
         GRID,
+        PAGES,
+        PROMPT_WIDTHS,
         STYLES,
         Gallery,
         Starfall,
@@ -233,6 +239,17 @@ def check_gallery():
 
     add_font_file(str(root / "font/OrnamentGrid-Regular.ttf"))
     add_font_file(str(root / "font/StarfallMono-Regular.ttf"))
+    add_font_file(str(root / "font/PromptSymbols-Regular.ttf"))
+    test.assertEqual(PAGES, ("powerlevel10k", "borders", "agents", "game", "player"))
+    app = Gallery("gallery")
+    for name in PAGES:
+        test.assertEqual(app.name, name)
+        app.key("\t")
+    test.assertEqual(app.name, PAGES[0])
+    for index in range(len(PAGES), 0, -1):
+        app.key(str(index))
+        test.assertEqual(app.name, PAGES[index - 1])
+        test.assertIn(f" {index}  {app.name.capitalize()} ", app.draw(84, 27))
     for dpi in (72, 96, 144):
         with setup_for_testing("Menlo", 18, dpi) as (sprites, _, _):
             opts = load_config(str(root / "demo/gallery.conf"))
@@ -240,6 +257,24 @@ def check_gallery():
             set_font_family(opts)
             cw, ch, _ = create_test_font_group(18, dpi, dpi)
             test.assertEqual(ch, cw * 2)
+            for char, n in PROMPT_WIDTHS.items():
+                test.assertEqual(screen(char).cursor.x, n, f"{ord(char):04X} at {dpi}")
+            app = Gallery("powerlevel10k")
+            for project, symbol, span in (
+                ("~/src", "\uf07c", 3),
+                ("~/api", "\uee86", 5),
+            ):
+                board = Screen(None, 27, 84)
+                parse_bytes(board, app.draw(84, 27).encode())
+                for y in (5, 13, 21):
+                    line = board.line(y)
+                    test.assertIn(project, str(line))
+                    test.assertIn("16:23:42", str(line))
+                    x = next(i for i in range(84) if line[i] == symbol)
+                    test.assertEqual(line.width(x), span)
+                test.assertEqual(board.line(13)[81], "╮")
+                test.assertEqual(board.line(21)[80], "╮")
+                app.key("t")
             edges = {}
             for name, (cp, n) in GRID.items():
                 s = screen(chr(cp))
@@ -458,7 +493,7 @@ def check_gallery():
         app.key(" ")
         app.tick()
     test.assertEqual(app.game.phase, "win")
-    app.key("4")
+    app.key("5")
     app.key(" ")
     app.tick()
     test.assertEqual(app.pos, 90)

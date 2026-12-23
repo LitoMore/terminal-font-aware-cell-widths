@@ -8,6 +8,7 @@ export function querySamples(get, wasm) {
     ['Laurel', 'Laurel'],
     ['Candy', 'candyscroll11'],
     ['Rule', 'rule16'],
+    ['Go', 'Go'],
   ].map(([name, key, standard]) => {
     const g = standard ? null : get(key)
     const scale =

@@ -17,6 +17,7 @@ SAMPLES = (
     ("Laurel", "\ue104"),
     ("Candy", CHARS["candyscroll11"]),
     ("Rule", CHARS["rule16"]),
+    ("Go", "\uee86"),
 )
 GLYPHS = [c for _, c in SAMPLES] + [CHARS["carrier0"]]
 MINT, CORAL, MUTED, WHITE = "65efdb", "ff917c", "95abc1", "e5eef7"
@@ -48,7 +49,11 @@ def table(widths, status):
         paint(
             right,
             "XTGETTCAP   "
-            + ("1 batch / 8 glyphs" if status == "query" else "fallback / " + status),
+            + (
+                f"1 batch / {len(GLYPHS)} glyphs"
+                if status == "query"
+                else "fallback / " + status
+            ),
         )
     )
     out += [
@@ -73,7 +78,7 @@ def table(widths, status):
                 paint(color, f"│ {n:2}"),
             ]
     out += [
-        at(14),
+        at(15),
         paint(
             MUTED,
             "Each bar should line up. Numbers show the application's width estimate."
@@ -85,7 +90,7 @@ def table(widths, status):
         at(24),
         paint(
             MUTED,
-            "1-7 Select   B Back   D Delete   R Redraw   V Verify   Space Refresh   Q Quit",
+            "1-8 Select   B Back   D Delete   R Redraw   V Verify   Space Refresh   Q Quit",
         ),
     ]
     return "".join(out)
@@ -183,7 +188,7 @@ def main():
                     at(22) + paint(MINT if report.startswith("CPR") else CORAL, report)
                 )
                 continue
-            if k in "1234567":
+            if k in "12345678":
                 selected = int(k) - 1
             elif k in "bdr":
                 action = k

@@ -1,8 +1,16 @@
 # WebAssembly Playground
 
-[Open the playground](https://litomore.github.io/terminal-font-aware-cell-widths/) in your browser. No installation or local build is required. The playground measures real font outlines and simulates the [proposal](PROPOSAL.md) without running Kitty.
+[Open the playground](https://litomore.github.io/terminal-font-aware-cell-widths/) in your browser. No installation or local build is required. The browser runs a Ratatui widget in WebAssembly and simulates the [Kitty proposal](PROPOSAL.md) with real font outlines.
 
-Start with [Prompt](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) to see how six icons fit into three Powerlevel10k styles. Use [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to compare automatic measurement and explicit OSC 66 widths, then try [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) to see how applications use the result. For use without a network connection, [download the offline edition](#open-the-offline-playground).
+Open [Prompt](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) to see how six icons fit into three Powerlevel10k styles. Use [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to compare automatic measurement and explicit OSC 66 widths, then try [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) to see how applications use the result. For use without a network connection, [download the offline edition](#open-the-offline-playground).
+
+## Ratatui in WebAssembly
+
+[The first tab](https://litomore.github.io/terminal-font-aware-cell-widths/#ratatui) opens on AMG in **Font-Aware** mode. Change the font, font size or cell width. Try **Font-Provided**, **Fixed · 2** and **Plain text** to compare the same icon. Select any of the eight icons or use the left and right arrow keys. **Reset** keeps the selected icon and restores the original measurement settings.
+
+The numbered strip shows the [Rust widget’s](../ratatui/src/lib.rs) Ratatui buffer. One dot marks the start of each write. Switching from AMG to Go at the defaults also writes a space in column 19 to erase the old B. **Redraw** compares the row with itself. On small screens you can scroll long rows horizontally.
+
+The [WebAssembly adapter](../web/src/tui.rs) measures the selected outline and exposes Unicode symbols, cell widths and changed columns. The [browser view](../web/site/ratatui.js) draws the row directly on Canvas. **Copy character** copies a single scalar. The comparison modes also offer **Copy terminal command** for Bash or Zsh. The icon commands require Code 7 and OSC 66 support. See [the native demo](RATATUI.md#ratatui-in-stock-kitty) to check terminal rendering and selection.
 
 ## Go in a shell prompt
 
@@ -112,8 +120,8 @@ All demos share a canonical URL and one preview card. The [page metadata](../web
 
 The [Rust module](../web/src/lib.rs) reads actual font outlines, rounds ink widths up to whole columns, calculates the centering inset and runs the game. The [browser code](../web/site/font.js) draws the outlines on Canvas. At build time the [scene exporter](../web/scenes.py) records Unicode text, colors and positions from the native gallery. The [browser layout](../web/site/scenes.js) measures custom glyphs independently and uses the same boundaries for drawing and selection. Ordinary labels use the browser's monospace font at one column per character.
 
-The [build script](../web/build.py) embeds five Prompt Symbols glyphs in WebAssembly and adds Ubuntu to the existing Simple Icons Fit subset, which already includes Go. The browser draws the slanted separators directly on Canvas.
+The [build script](../web/build.py) embeds five Prompt Symbols glyphs and a Simple Icons Fit subset containing Ubuntu and the eight icons shared with Code 7. The browser draws the slanted separators directly on Canvas.
 
-This is a simulation of the width policy. It does not launch Kitty, open a shell or parse escape sequences. The OSC 66 control models the explicit-width decision. Platform font hinting and terminal behavior still need to be tested in the native fork.
+The Kitty views simulate the terminal width policy. Width lab models explicit widths. The browser does not launch Kitty or a shell. Test font hinting, selection and terminal behavior in the corresponding native demo.
 
 See [Contributing](../CONTRIBUTING.md#webassembly-playground-and-github-pages) for Vite development, static hosting and offline packaging.

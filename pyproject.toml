@@ -2,7 +2,7 @@
 name = "terminal-font-aware-cell-widths"
 version = "0.1.0"
 license = "MIT"
-description = "A proposal for font-aware cell widths in terminals, with a Kitty prototype and interactive demos of glyph measurement and width queries."
+description = "Explore terminal cell widths with a Ratatui widget, WebAssembly demos and a Kitty prototype for glyph measurement and width queries."
 requires-python = ">=3.13"
 dependencies = ["fonttools==4.69.1"]
 

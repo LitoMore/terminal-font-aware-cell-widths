@@ -1,17 +1,44 @@
 # Font-Aware Cell Widths for Terminals
 
-> [!NOTE]
-> **Work on this proposal is on hold.** The original Kitty patches and demos remain available here for reference.
->
-> You can already display a five-column Go logo in unmodified Kitty. In [Font-Provided Cell Widths](https://github.com/LitoMore/terminal-font-provided-cell-widths), the font suggests a width and the application requests it with OSC 66. [Try the new playground](https://litomore.github.io/terminal-font-provided-cell-widths/#code) or [read why the approach changed](https://github.com/LitoMore/terminal-font-provided-cell-widths/blob/main/docs/BACKGROUND.md).
+How much room does one character need? With Simple Icons Fit at 36 px and a 22 px cell, the AMG wordmark spans 17 columns. The next letter needs to start in the right place even when the font or the grid changes.
 
-A proposal for terminals and applications to share character widths, with a working Kitty prototype and interactive demos.
+**[Try Ratatui in your browser](https://litomore.github.io/terminal-font-aware-cell-widths/#ratatui)** · [Explore the Kitty prototype](https://litomore.github.io/terminal-font-aware-cell-widths/#width) · [Read the draft RFC](docs/PROPOSAL.md)
 
-> Let the terminal measure glyphs and applications query their widths.
+| Implementation | How the width is chosen | Try it |
+| --- | --- | --- |
+| [Ratatui + WebAssembly](#ratatui-widget) | Rust measures the selected font before layout. Canvas draws the Unicode character across the allocated cells. | [Font-Aware demo](https://litomore.github.io/terminal-font-aware-cell-widths/#ratatui) |
+| [Kitty prototype](#kitty-prototype) | A patched terminal measures the glyph on output. Applications can query the result. | `./demo.command --query` after [building the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork) |
+| [Ratatui + OSC 66](#ratatui-in-stock-kitty) | The application reads a suggested width from Code 7 and sends an explicit cell count. | `./demo.command --ratatui` with stock Kitty and Rust |
 
-**[Try the WebAssembly Playground](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt)** · [Read the draft RFC](docs/PROPOSAL.md) · [Try the patched Kitty](#try-the-patched-kitty)
+## Ratatui widget
 
-## Motivation
+[Open the playground](https://litomore.github.io/terminal-font-aware-cell-widths/#ratatui). In **Font-Aware**, the widget places A in column 1, AMG in columns 2–18 and B in column 19. Switch to Go. B moves to column 7, and a dot under column 19 marks the space that clears the old B. Choose **Redraw** and the dots disappear because the row is unchanged.
+
+[![Ratatui in WebAssembly. A single AMG character occupies 17 cells. B starts in column 19.](docs/ratatui-web.png)](https://litomore.github.io/terminal-font-aware-cell-widths/#ratatui)
+
+Try the same AMG character with **Simple Icons Code 7**. At the default settings the outline occupies six cells. Switch to **Font-Provided** and the font’s advance suggests seven. **Fixed · 2** puts the icon in two cells. **Plain text** spells out the three letters.
+
+Both strategies use the same [Ratatui widget](ratatui/src/lib.rs). The [WebAssembly adapter](web/src/tui.rs) chooses the width before layout. Canvas reads the character and width directly from the buffer, so the browser can display up to 64 columns per icon without OSC 66.
+
+## Ratatui in stock Kitty
+
+On macOS or Linux with Rust and Kitty installed, run this from the repository root.
+
+```sh
+./demo.command --ratatui
+```
+
+The [native example](ratatui/examples/icons.rs) uses the same widget with the [Font-Provided](https://github.com/LitoMore/terminal-font-provided-cell-widths) strategy. Crossterm sends [OSC 66](https://sw.kovidgoyal.net/kitty/text-sizing-protocol/) for one to seven columns on a single row. The launcher registers eight Code 7 icons for its own window. Use **←** and **→** to switch icons, **2** for two cells, **T** for plain text and **F** to restore the font’s suggestion. Press **Q** to quit.
+
+**Why seven columns?** Code 7 suggests up to seven cells per icon. Independently, OSC 66 lets an application request up to seven columns for one glyph on a single row. A native Font-Aware mode could cap measured widths at seven and use the same protocol. This remains a proposal. [Compare the trade-offs and follow the AMG example](docs/RATATUI.md#why-seven-columns).
+
+See [the native screenshot and integration guide](docs/RATATUI.md#ratatui-in-stock-kitty). The standalone Cargo example defaults to plain text.
+
+## Kitty prototype
+
+What if the terminal could allocate space for an ordinary character, even when the application sends no width? The [Kitty fork](#try-the-patched-kitty) explores automatic measurement for selected Unicode ranges. Its experimental [Glyph Width Query](#keep-application-layouts-aligned) lets applications ask about that allocation before writing.
+
+### Motivation
 
 I wanted to use [Simple Icons Font](https://github.com/simple-icons/simple-icons-font) in shell prompts like Starship and Powerlevel10k. Wide icons looked tiny next to the text. The Go logo, for example, is nearly three times as wide as it is tall. Fitting it into two terminal cells meant shrinking it to less than half its original height.
 
@@ -31,7 +58,7 @@ The difference is even easier to see with wider wordmarks like AMD and AMG.
 
 In [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width), select AMG and switch **OSC 66 width** from **2** to **Auto**. At the default settings, the same character goes from two cells to seventeen. Watch where the letter `B` lands.
 
-## The proposal
+### The proposal
 
 The [proposal](docs/PROPOSAL.md#proposed-behavior) applies to grid-based terminals. The terminal measures selected glyphs in whole columns. An application can ask for those column counts before padding a table or editing a line. The two sides need to agree on the count even when they use different text libraries.
 
@@ -39,14 +66,15 @@ For example, print `A`, the Simple Icons Fit AMD wordmark (U+EA76), then `B`. In
 
 In the Kitty prototype, `auto_glyph_width` lets users opt in specific Unicode ranges. Kitty measures the visible ink, rounds up to whole cells and centers the glyph in a single multicell span. Cursor movement, wrapping and selection use that span. The setting defaults to off. Explicit OSC 66 widths take priority.
 
-I proposed this design in [kitty#11160](https://github.com/kovidgoyal/kitty/issues/11160). As [Kitty’s maintainer pointed out](https://github.com/kovidgoyal/kitty/issues/11160#issuecomment-7977884349), a program running over SSH may never see the terminal’s font. In the new demo, the application chooses the width before printing so it knows where the next character will appear.
+I proposed this design in [kitty#11160](https://github.com/kovidgoyal/kitty/issues/11160). As [Kitty’s maintainer pointed out](https://github.com/kovidgoyal/kitty/issues/11160#issuecomment-7977884349), a program running over SSH may never see the terminal’s font. The [native Ratatui example](#ratatui-in-stock-kitty) handles that case by choosing a width before printing.
 
 To explore the original design, see the [base patch](patches/terminal-font-aware-cell-widths.patch), the separate [query experiment](patches/04-glyph-width-query.patch), the [portability checklist](docs/PROPOSAL.md#implementing-this-in-another-terminal) and the [open questions](docs/PROPOSAL.md#compatibility-and-review-questions).
 
 ## Try the demo
 
-Open the playground in your browser on Windows, Linux or macOS. No installation or local build is required. The playground measures real font outlines and simulates the proposal. It does not run Kitty.
+Open the playground in your browser on Windows, Linux or macOS. No installation or local build is required. The playground runs Ratatui and simulates the Kitty proposal with real font outlines.
 
+- [Ratatui](https://litomore.github.io/terminal-font-aware-cell-widths/#ratatui) — Measure eight icons and compare font suggestions, fixed widths and plain text in a live buffer.
 - [Prompt](https://litomore.github.io/terminal-font-aware-cell-widths/#prompt) — Inspect six icons in Powerlevel10k’s Lean, Classic and Rainbow styles. Switch to `~/api` to see the Go logo, or select Starship to compare fixed and automatic widths.
 - [Width lab](https://litomore.github.io/terminal-font-aware-cell-widths/#width) — Compare AMD and AMG, then set **OSC 66 width** to 3 to override the measured width.
 - [Query](https://litomore.github.io/terminal-font-aware-cell-widths/#query) — Compare table alignment with local `wcwidth()` estimates and simulated query results.
@@ -206,8 +234,8 @@ The [MIT License](LICENSE) covers the original code and documentation, including
 | Kitty prototype and all [Kitty patches](patches/) | [GPL-3.0-only](patches/kitty-LICENSE), following Kitty upstream |
 | Ornament Mono, Ornament Grid, Starfall Mono and Starfall Color, including their original glyph artwork | [SIL Open Font License 1.1](font/OFL.txt) |
 | [Prompt Symbols](font/PromptSymbols-Regular.ttf), a modified subset of [Font Awesome 4.7.0](https://fontawesome.com/v4/license/) by Dave Gandy | [SIL Open Font License 1.1](font/OFL.txt) · Copyright Dave Gandy 2016 |
-| Simple Icons Fit and the unofficial Caps and Grid subsets | [CC0 1.0](Resources/SimpleIcons-LICENSE.md). See the [brand and icon disclaimer](Resources/DISCLAIMER.md) for third-party rights. |
+| Simple Icons Fit and the unofficial Code 7, Caps and Grid subsets | [CC0 1.0](Resources/SimpleIcons-LICENSE.md). See the [brand and icon disclaimer](Resources/DISCLAIMER.md) for third-party rights. |
 | Sideband compositions and recordings | [CC0 1.0](web/site/music/NOTICE.txt) |
 | Bundled libraries | [libvterm](Vendor/libvterm/LICENSE) and [ttf-parser](web/ttf-parser-LICENSE.txt) retain their MIT notices. |
 
-The playground includes the licenses for its code, fonts and music under **Notices**, including in the offline version.
+The playground includes the licenses for its code, Ratatui and its dependencies, fonts and music under **Notices**, including in the offline version.

@@ -2,7 +2,7 @@
 name = "terminal-font-aware-cell-widths"
 version = "0.1.0"
 license = "MIT"
-description = "A proposal for font-aware cell widths in terminals, with a Kitty prototype and interactive demos of glyph measurement and width queries."
+description = "Explore terminal cell widths with a Ratatui widget, WebAssembly demos and a Kitty prototype for glyph measurement and width queries."
 edition = "2021"
 publish = false
 
@@ -10,6 +10,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+ratatui-cell-widths = { path = "../ratatui" }
+ratatui-core = "=0.1.2"
 ttf-parser = {version = "=0.25.1", default-features = false, features = ["std"]}
 
 [profile.release]

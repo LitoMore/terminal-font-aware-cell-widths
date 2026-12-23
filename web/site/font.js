@@ -27,12 +27,14 @@ export async function load() {
   ])
   const wasm = instance.exports,
     cache = new Map()
-  function get(name, caps = false) {
-    const key = caps ? 'caps:' + name : name
+  function get(name, variant = false) {
+    const code = variant === 'code7'
+    const caps = variant === true
+    const key = code ? 'code7:' + name : caps ? 'caps:' + name : name
     if (cache.has(key)) return cache.get(key)
-    const cp = data.points[name]
+    const cp = typeof name === 'number' ? name : data.points[name]
     current = new Path2D()
-    const outline = caps ? wasm.caps_outline : wasm.outline
+    const outline = code ? wasm.code_outline : caps ? wasm.caps_outline : wasm.outline
     if (!cp || !outline(cp)) throw new Error('Missing glyph ' + name)
     const [left, right, top, bottom, asc, desc, em] = Array.from(
       { length: 7 },

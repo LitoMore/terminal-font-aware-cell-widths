@@ -17,7 +17,7 @@
     <title>Font-Aware Cell Widths for Terminals · WebAssembly Playground</title>
     <meta
       name="description"
-      content="Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor."
+      content="Run a Ratatui widget in WebAssembly and compare its icon widths with the Kitty prototype. Explore Powerlevel10k and Starship prompts."
     />
     <link rel="canonical" href="https://litomore.github.io/terminal-font-aware-cell-widths/" />
     <meta name="robots" content="max-image-preview:large" />
@@ -27,7 +27,7 @@
     <meta property="og:title" content="Font-Aware Cell Widths for Terminals · WebAssembly Playground" />
     <meta
       property="og:description"
-      content="Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor."
+      content="Run a Ratatui widget in WebAssembly and compare its icon widths with the Kitty prototype. Explore Powerlevel10k and Starship prompts."
     />
     <meta property="og:image" content="https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png" />
     <meta property="og:image:type" content="image/png" />
@@ -38,7 +38,7 @@
     <meta name="twitter:title" content="Font-Aware Cell Widths for Terminals · WebAssembly Playground" />
     <meta
       name="twitter:description"
-      content="Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor."
+      content="Run a Ratatui widget in WebAssembly and compare its icon widths with the Kitty prototype. Explore Powerlevel10k and Starship prompts."
     />
     <meta name="twitter:image" content="https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png" />
     <meta name="twitter:image:alt" content="A single wave glyph spans seven terminal cells between the letters A and B." />
@@ -49,7 +49,7 @@
         "name": "Font-Aware Cell Widths for Terminals · WebAssembly Playground",
         "url": "https://litomore.github.io/terminal-font-aware-cell-widths/",
         "image": "https://litomore.github.io/terminal-font-aware-cell-widths/social-preview.png",
-        "description": "Explore icons in Powerlevel10k and Starship prompts. Measure real fonts and see how a terminal can share glyph widths with a line editor.",
+        "description": "Run a Ratatui widget in WebAssembly and compare its icon widths with the Kitty prototype. Explore Powerlevel10k and Starship prompts.",
         "applicationCategory": "DeveloperApplication",
         "browserRequirements": "Requires JavaScript and WebAssembly",
         "inLanguage": "en",
@@ -104,7 +104,7 @@
     </svg>
     <header>
       <div class="wrap header">
-        <a class="brand" href="#prompt"
+        <a class="brand" href="#ratatui"
           ><svg viewBox="0 0 38 34" aria-hidden="true">
             <rect width="38" height="34" rx="8" fill="#143132" stroke="none" />
             <path
@@ -112,9 +112,10 @@
               stroke="#65f3d5"
               stroke-width="2.6"
             /></svg
-          >Font-Aware Cell Widths for Terminals</a
+          >Font-Aware Cell Widths</a
         >
         <nav aria-label="Demo">
+          <a href="#ratatui">Ratatui</a>
           <a href="#prompt">Prompt</a>
           <a href="#width">Width lab</a>
           <a href="#query">Query</a>
@@ -155,8 +156,7 @@
           <path d="M12 11v5m0-9v.3" />
         </svg>
         <span
-          >This interactive playground simulates the proposed width rules using
-          real font outlines. It does not run Kitty.</span
+          >Ratatui runs in WebAssembly. The other demos simulate the Kitty prototype using real font outlines.</span
         >
       </p>
       <noscript>
@@ -175,6 +175,69 @@
         Loading WebAssembly and font outlines…
       </div>
       <div id="app" hidden>
+        <section id="ratatui" hidden>
+          <div class="intro">
+            <div>
+              <h1>Ratatui icon widths</h1>
+              <p>Compare measured ink with the width a font suggests.</p>
+            </div>
+            <div class="modes" id="tui-modes" role="group" aria-label="Ratatui output">
+              <button>Font-Aware</button>
+              <button>Font-Provided</button>
+              <button>Fixed · 2</button>
+              <button>Plain text</button>
+            </div>
+          </div>
+          <div class="layout">
+            <div class="terminal">
+              <div class="topline">
+                <span><i></i> RATATUI BUFFER</span>
+                <span id="tui-range"></span>
+              </div>
+              <div class="tui-preview">
+                <div class="tui-result">
+                  <span id="tui-name"></span><span class="tag" id="tui-code"></span>
+                  <output id="tui-summary" aria-live="polite"></output>
+                </div>
+                <div id="tui-scroll"><div id="tui-grid" role="img"></div></div>
+                <div class="spread">
+                  <output id="tui-updates"></output>
+                  <button id="tui-redraw">Redraw</button>
+                </div>
+              </div>
+              <div class="lower">
+                <div class="rowcap"><span>ICON</span><span><kbd>←</kbd> <kbd>→</kbd> Change icon</span></div>
+                <div id="tui-icons" role="group" aria-label="Choose an icon"></div>
+              </div>
+            </div>
+            <aside>
+              <div class="kicker spread">Width settings<button id="tui-reset">Reset</button></div>
+              <div class="inbody">
+                <label class="spread" for="tui-font">Font
+                  <select id="tui-font">
+                    <option value="0">Simple Icons Fit</option>
+                    <option value="1">Simple Icons Code 7</option>
+                  </select>
+                </label>
+                <label class="spread" for="tui-size">Font size <output id="tui-sizeout"></output></label>
+                <input id="tui-size" type="range" min="20" max="60" value="36" />
+                <label class="spread" for="tui-cell">Cell width <output id="tui-cellout"></output></label>
+                <input id="tui-cell" type="range" min="10" max="32" value="22" />
+                <div class="rowcap" id="tui-output"></div>
+                <code id="tui-formula"></code>
+                <p id="tui-detail"></p>
+                <button class="copy" id="tui-copy">
+                  <svg aria-hidden="true"><use href="#copy-icon" /></svg><span id="tui-copy-label"></span>
+                </button>
+                <button id="tui-command" hidden>Copy terminal command</button>
+              </div>
+            </aside>
+          </div>
+          <p class="hint">Dots mark writes from Ratatui’s buffer diff. Switch from AMG to Go, then select Redraw.
+            <a href="https://github.com/LitoMore/terminal-font-aware-cell-widths/blob/main/ratatui/src/lib.rs">Widget source</a>
+            · <a href="#width">Compare Kitty’s measurements</a>
+          </p>
+        </section>
         <section id="prompt" hidden>
           <div class="intro">
             <div>
@@ -733,6 +796,15 @@
     <dialog id="guide">
       <button id="close" aria-label="Close">×</button>
       <h2>How it works</h2>
+      <h3>Ratatui chooses a width</h3>
+      <p>
+        Font-Aware measures the selected outline at the chosen size.
+        Font-Provided uses one column per half em of Code 7 advance.
+        The widget sets ForcedWidth on a Unicode cell and positions B.
+        Canvas draws the row directly. Dots show the writes Ratatui would
+        send, including spaces that clear old text.
+      </p>
+      <h3>Kitty measures the glyph</h3>
       <p>
         A terminal can measure selected glyphs and reserve whole cells for
         them. Applications can query those widths before laying out text.

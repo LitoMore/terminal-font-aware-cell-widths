@@ -39,6 +39,8 @@ jobs:
           python-version: "3.13"
       - name: Prepare WebAssembly target
         run: rustup target add wasm32-unknown-unknown
+      - name: Check the Ratatui widget and native example
+        run: cargo test --locked --all-targets --manifest-path ratatui/Cargo.toml
       - name: Build and check the Vite site
         shell: bash
         working-directory: web

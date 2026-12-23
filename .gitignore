@@ -9,3 +9,4 @@ __pycache__/
 web/target/
 web/node_modules/
 web/site/generated/
+ratatui/target/

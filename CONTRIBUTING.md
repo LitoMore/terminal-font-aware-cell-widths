@@ -1,14 +1,27 @@
 # Contributing to Font-Aware Cell Widths for Terminals
 
-Work on the [original proposal](docs/PROPOSAL.md) is on hold. The instructions below let you reproduce the patched Kitty experiments. Development of the OSC 66 demo continues in [Font-Provided Cell Widths](https://github.com/LitoMore/terminal-font-provided-cell-widths).
-
-Use the [online playground](https://litomore.github.io/terminal-font-aware-cell-widths/#width) to explore the width policy without a local build. For terminal behavior, test the Kitty fork. A fresh checkout of this repository needs the [fork setup](#inspect-or-reproduce-the-fork) before the first native build.
+Use the [Ratatui browser demo](docs/WEB.md#ratatui-in-webassembly) to work on measured widths in a graphical renderer. The [native example](docs/RATATUI.md#ratatui-in-stock-kitty) requests explicit widths with OSC 66. The [Kitty proposal](docs/PROPOSAL.md) covers terminal-side measurement and the experimental width query.
 
 Follow the [license for the component](README.md#license) you change. Keep the GPL-3.0-only Kitty changes in the fork and its patches. Include the source and applicable notices when adding fonts, music or other third-party assets.
 
+## Ratatui
+
+Install stable Rust with Cargo. Run the following commands from the repository root. The example starts in plain text so it also works in terminals without OSC 66.
+
+```sh
+cargo test --manifest-path ratatui/Cargo.toml --locked --all-targets
+cargo run --manifest-path ratatui/Cargo.toml --locked --example icons
+```
+
+On macOS or Linux, run `./demo.command --ratatui` with stock Kitty installed. Set `KITTY_BIN` to select a build. The launcher builds the example under `build/ratatui`, opens a separate Kitty window with the bundled font, and passes `--osc66` to the example. If you already have [the font and symbol map](https://github.com/LitoMore/terminal-font-provided-cell-widths#try-it-in-kitty) configured, you can append `-- --osc66` to the Cargo run command. Use the arrow keys to change icons and **Q** to exit.
+
+The [Rust crate](ratatui/src/lib.rs) holds the widget and sample row. The browser uses a single scalar and a measured span. The native path encodes explicit widths as OSC 66. Keep the [native application](ratatui/examples/icons.rs) and [WebAssembly adapter](web/src/tui.rs) on that shared implementation. Both Cargo manifests have a lockfile. After changing shared dependencies, check both builds and run the [web tests](#build-the-web-and-offline-editions). The web build gathers third-party notices from the locked Cargo sources.
+
+The checked-in `ratatui/code7.ttf` is the eight-icon subset from [Font-Provided Cell Widths at 08f923c](https://github.com/LitoMore/terminal-font-provided-cell-widths/tree/08f923c6df596b279730671a04f08a49744e4d29). To regenerate it, run `npm --prefix web run assets` in that checkout and copy `build/web-fonts/code.ttf` to `ratatui/code7.ttf` here. Check the sample code points, font advances and launcher mapping together. The web build automatically includes the same code points from Simple Icons Fit. Neither build requires the companion checkout.
+
 ## Build and run
 
-To develop the web demos locally, skip to the [WebAssembly Playground](#webassembly-playground-and-github-pages). To run the actual terminal, use the platform instructions below, then [prepare the patched checkout](#inspect-or-reproduce-the-fork). A stock Kitty installation does not include the proposed settings.
+To develop the web demos locally, skip to the [WebAssembly Playground](#webassembly-playground-and-github-pages). To run the Kitty prototype, use the platform instructions below, then [prepare the patched checkout](#inspect-or-reproduce-the-fork). A stock Kitty installation does not include the proposed settings.
 
 ### macOS
 

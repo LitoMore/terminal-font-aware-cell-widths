@@ -1,0 +1,13 @@
+[package]
+name = "ratatui-cell-widths"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+ratatui-core = "=0.1.2"
+ttf-parser = { version = "=0.25.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+ratatui-crossterm = "=0.1.2"

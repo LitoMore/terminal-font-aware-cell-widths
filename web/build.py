@@ -90,8 +90,16 @@ def manifest():
     }
     shrink("font/PromptSymbols-Regular.ttf", "prompt.ttf", list(symbols.values()))
     points.update(symbols)
-    fit = {"Ubuntu": ord(native.UBUNTU), "Go": ord(native.GO), "AMD": 0xEA76, "AMG": 0xEA7A}
-    shrink("Resources/SimpleIcons-Fit.otf", "fit.otf", list(fit.values()))
+    fit = {
+        "Ubuntu": ord(native.UBUNTU),
+        "Go": ord(native.GO),
+        "AMD": 0xEA76,
+        "AMG": 0xEA7A,
+    }
+    # Keep the same private-use scalars in both faces for the Ratatui comparison.
+    with TTFont(ROOT / "ratatui/code7.ttf") as code:
+        fit_points = set(fit.values()).union(code.getBestCmap())
+    shrink("Resources/SimpleIcons-Fit.otf", "fit.otf", sorted(fit_points))
     points.update(fit)
     points.update({name: 0xE100 + i for i, name in enumerate(DIVIDERS)})
     points.update({f"frame{i}": 0xE110 + i for i in range(9)})
@@ -112,6 +120,37 @@ def manifest():
     }
 
 
+def rust_notices():
+    """Read notices from the exact crates that Cargo fetched for this build."""
+    metadata = subprocess.check_output(
+        [
+            "cargo",
+            "metadata",
+            "--locked",
+            "--offline",
+            "--format-version=1",
+            "--filter-platform",
+            "wasm32-unknown-unknown",
+        ],
+        cwd=WEB,
+    )
+    for package in json.loads(metadata)["packages"]:
+        if not package["source"] or package["name"] == "ttf-parser":
+            continue
+        directory = Path(package["manifest_path"]).parent
+        title = f"{package['name']} {package['version']}"
+        # Prefer MIT for dual-licensed crates. ryu also offers Boost.
+        for name in ("LICENSE-MIT", "LICENSE-BOOST", "LICENSE"):
+            path = directory / name
+            if path.is_file():
+                yield title, path
+                break
+        else:
+            raise ValueError(f"Missing notice for {title}")
+        if (directory / "LICENSE-UNICODE").is_file():
+            yield title + " (Unicode)", directory / "LICENSE-UNICODE"
+
+
 def main():
     FONT.mkdir(parents=True, exist_ok=True)
     data = manifest()
@@ -128,7 +167,8 @@ def main():
         check=True,
     )
     wasm = (
-        WEB / "target/wasm32-unknown-unknown/release/terminal_font_aware_cell_widths.wasm"
+        WEB
+        / "target/wasm32-unknown-unknown/release/terminal_font_aware_cell_widths.wasm"
     ).read_bytes()
     OUT.mkdir(exist_ok=True)
     (OUT / "terminal-font-aware-cell-widths.wasm").write_bytes(wasm)
@@ -136,15 +176,21 @@ def main():
     notices = [
         ("WebAssembly Playground", ROOT / "LICENSE"),
         ("ttf-parser (MIT)", WEB / "ttf-parser-LICENSE.txt"),
+        *rust_notices(),
         (
-            "Prompt Symbols (modified subset of Font Awesome 4.7.0)\n"
-            "Copyright Dave Gandy 2016. All rights reserved.\n"
-            "SIL Open Font License 1.1 as reproduced below.\n\n"
-            "Ornament Mono, Ornament Grid and Starfall Mono",
+            (
+                "Prompt Symbols (modified subset of Font Awesome 4.7.0)\n"
+                "Copyright Dave Gandy 2016. All rights reserved.\n"
+                "SIL Open Font License 1.1 as reproduced below.\n\n"
+                "Ornament Mono, Ornament Grid and Starfall Mono"
+            ),
             ROOT / "font/OFL.txt",
         ),
         ("Sideband (CC0 1.0)", WEB / "site/music/NOTICE.txt"),
-        ("Simple Icons Fit, Caps and Grid", ROOT / "Resources/SimpleIcons-LICENSE.md"),
+        (
+            "Simple Icons Fit, Code 7, Caps and Grid",
+            ROOT / "Resources/SimpleIcons-LICENSE.md",
+        ),
         ("Simple Icons disclaimer", ROOT / "Resources/DISCLAIMER.md"),
     ]
     (OUT / "notices.txt").write_text(

@@ -1,3 +1,4 @@
+import { ratatuiDemo } from './ratatui.js'
 import { promptDemo } from './prompt.js'
 import { queryDemo } from './query.js'
 import { describe } from './scenes.js'
@@ -69,7 +70,7 @@ async function copy(value) {
 function init({ data, wasm, get, paint, row }) {
   const states = ['Online', 'Damaged', 'Offline']
   const phase = () => wasm.state(8)
-  let page = 'prompt',
+  let page = 'ratatui',
     playing = false,
     preview = 0,
     selectedRow = 8,
@@ -618,7 +619,7 @@ function init({ data, wasm, get, paint, row }) {
     page =
       Object.hasOwn(aliases, hash) || nav.some((a) => a.hash.slice(1) === hash)
         ? hash
-        : 'prompt'
+        : 'ratatui'
     for (const a of nav) {
       if ((aliases[page] || page) === a.hash.slice(1))
         a.setAttribute('aria-current', 'page')
@@ -627,7 +628,7 @@ function init({ data, wasm, get, paint, row }) {
     const section =
       page === 'play'
         ? 'starfall'
-        : ['prompt', 'starfall', 'width', 'borders', 'query'].includes(page)
+        : ['ratatui', 'prompt', 'starfall', 'width', 'borders', 'query'].includes(page)
           ? page
           : 'gallery'
     for (const el of document.querySelectorAll('#app > section'))
@@ -647,7 +648,10 @@ function init({ data, wasm, get, paint, row }) {
       pressed($('play'), false)
     }
     if (section === 'gallery') displayScene()
-    else if (page === 'prompt') {
+    else if (page === 'ratatui') {
+      if (!$('tui-icons').childElementCount)
+        ratatuiDemo({ wasm, get, paint, pressed, copy })
+    } else if (page === 'prompt') {
       if (!$('prompt-widths').childElementCount)
         promptDemo({ data, wasm, get, paint, button, pressed, copy })
     } else if (page === 'query') {

@@ -1,4 +1,5 @@
-//! WebAssembly Playground for the Font-Aware Cell Widths proposal.
+//! WebAssembly Playground for the Ratatui widget and Kitty width experiments.
+mod tui;
 use std::cell::RefCell;
 use ttf_parser::{Face, OutlineBuilder, Rect};
 
@@ -47,8 +48,7 @@ fn face(cp: u32) -> Option<Face<'static>> {
         0xf017 | 0xf07c | 0xf113 | 0xf126 | 0xf252 => {
             include_bytes!("../../build/web-fonts/prompt.ttf")
         }
-        0xea76 | 0xea7a | 0xee86 | 0xf652 => include_bytes!("../../build/web-fonts/fit.otf"),
-        _ => return None,
+        _ => include_bytes!("../../build/web-fonts/fit.otf"),
     };
     Face::parse(data, 0).ok()
 }

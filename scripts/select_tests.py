@@ -7,6 +7,9 @@ from fnmatch import fnmatchcase
 # Only inputs to the published site should trigger automatic deployment.
 SITE = (
     ".github/workflows/pages.yml",
+    "ratatui/src/*",
+    "ratatui/Cargo.toml",
+    "ratatui/code7.ttf",
     "web/site/*",
     "web/src/*",
     "web/Cargo.toml",
@@ -65,7 +68,9 @@ def select(files: list[str]) -> dict[str, bool]:
             "Resources/Info.plist",
             "Resources/*.otf",
         ),
-        "web": all_tests or site or changed("web/tests/*"),
+        "web": all_tests
+        or site
+        or changed("web/tests/*", "ratatui/*", "demo/ratatui.py"),
         "publish": site,
     }
 

@@ -196,6 +196,8 @@ test('The published notices include the code, fonts, music and icon terms', () =
   assert.ok(file)
   const notices = readFileSync(new URL(file, assets), 'utf8')
   assert.ok(notices.includes('Copyright Dave Gandy 2016'))
+  assert.ok(notices.includes('ratatui-core 0.1.2'))
+  assert.ok(notices.includes('Code 7'))
   for (const path of [
     '../../LICENSE',
     '../ttf-parser-LICENSE.txt',

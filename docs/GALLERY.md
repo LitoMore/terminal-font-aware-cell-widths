@@ -16,18 +16,25 @@ The folder, GitHub, branch, hourglass and clock come from [Prompt Symbols](../fo
 
 ## 2 · Loom
 
-![Borders of 11, 23, 64, 65 and 66 columns and a diagram of the 65-column assembly](borders.png)
-
 Run `./demo.command --borders`. Press **−** or **+** to change the live border one column at a time, from 4 through 78 columns.
 
 Press **T** to cycle through four styles at the current width. The colored strip under the live border shows the character boundaries.
 
-- **Candy** opens with Candy Orbit, a pink and lavender winged heart with ribbons and dangling charms. Watch the central heart as you switch between 64 and 65 columns.
-- **Circuit** routes parallel traces through a hexagonal power core.
-- **Gothic** pairs a rose window with a scrolling vine.
-- **Modular** keeps the rose window and builds the border from reusable end caps, mirrored pieces and a jewel.
+### Candy Orbit
+
+![Borders of 11, 23, 64, 65 and 66 columns and a diagram of the 65-column assembly](borders.png)
+
+Loom opens in the **Candy** style with a pink and lavender winged heart, ribbons and dangling charms. Watch the central heart as you switch between 64 and 65 columns.
+
+### Power Bus
 
 ![Power Bus with branching circuit traces and cyan and green borders](circuit.png)
+
+Press **T** once from Candy Orbit to see the **Circuit** style. Parallel traces run through a hexagonal power core.
+
+### How the borders fit together
+
+The next two styles share a rose window. **Gothic** pairs it with a scrolling vine. **Modular** builds the border from reusable end caps, mirrored pieces and a jewel.
 
 Each large ornament is a continuous drawing cut into five horizontal bands. Each band spans 64 columns and copies as one character. For the first three styles the smaller borders use a dedicated glyph at each width from 4 through 64. For 65 through 78 columns, two halves meet inside the central motif.
 

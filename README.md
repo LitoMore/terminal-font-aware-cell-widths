@@ -83,13 +83,13 @@ Run `./demo.command --game` and press **G** to open the map. Press **E** to prev
 
 Run `./demo.command --gallery` after [setting up the fork](CONTRIBUTING.md#inspect-or-reproduce-the-fork). The gallery opens on Powerlevel10k. Press **T** to switch to a Go project. Use **Tab** to cycle through all five pages or jump directly with **1** for Powerlevel10k, **2** for borders, **3** for agents, **4** for Starfall and **5** for the player. Press **Q** to exit.
 
-| [Powerlevel10k](docs/powerlevel10k.png) | [Starfall](docs/game.png) |
-| --- | --- |
-| ![Lean, Classic and Rainbow prompts with automatic icon widths in Kitty](docs/powerlevel10k.png) | ![A fighter facing Sun Eater in Starfall](docs/game.png) |
-| [Candy Orbit](docs/borders.png) | [Power Bus](docs/circuit.png) |
+| [P10k styles](docs/GALLERY.md#1--powerlevel10k) | [Starfall](docs/GALLERY.md#4--starfall) |
+| :---: | :---: |
+| ![Powerlevel10k Lean, Classic and Rainbow prompts with automatic icon widths in Kitty](docs/powerlevel10k.png) | ![A fighter facing Sun Eater in Starfall](docs/game.png) |
+| [Candy Orbit](docs/GALLERY.md#candy-orbit) | [Power Bus](docs/GALLERY.md#power-bus) |
 | ![Pink ribbons, heart charms and a winged heart](docs/borders.png) | ![Circuit board traces and a hexagonal power core](docs/circuit.png) |
-| [Agent console](docs/agents.png) | [Silent player](docs/player.png) |
-| ![Agent task table](docs/agents.png) | ![Player interface](docs/player.png) |
+| [Agent console](docs/GALLERY.md#3--relay) | [Player console](docs/GALLERY.md#5--sideband) |
+| ![Agent task table](docs/agents.png) | ![Silent music player with album art and a track list](docs/player.png) |
 
 See the [gallery guide](docs/GALLERY.md) for controls, [cell geometry](docs/GALLERY.md#geometry-and-portability) and how the prompts use measured widths.
 
